@@ -34,8 +34,7 @@ export interface Event {
     creator?: {
         id: string;
         name: string;
-        email: string;
-        avatar?: string;
+        avatar?: string | null;
     };
     createdAt?: string | Date;
     updatedAt?: string | Date;

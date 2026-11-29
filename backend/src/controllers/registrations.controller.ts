@@ -1,8 +1,6 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { sendRegistrationConfirmation, sendOrganizerNotification, sendCancellationConfirmation } from '../services/email.service';
-
-const prisma = new PrismaClient();
 
 /**
  * POST /api/events/:id/register
@@ -11,7 +9,7 @@ const prisma = new PrismaClient();
 export async function registerForEvent(req: Request, res: Response) {
     try {
         const { id: eventId } = req.params;
-        const userId = (req as any).user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -158,7 +156,7 @@ export async function registerForEvent(req: Request, res: Response) {
 export async function cancelRegistration(req: Request, res: Response) {
     try {
         const { id: eventId } = req.params;
-        const userId = (req as any).user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -226,7 +224,7 @@ export async function cancelRegistration(req: Request, res: Response) {
 export async function getEventAttendees(req: Request, res: Response) {
     try {
         const { id: eventId } = req.params;
-        const userId = (req as any).user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -297,7 +295,7 @@ export async function getEventAttendees(req: Request, res: Response) {
  */
 export async function getMyRegistrations(req: Request, res: Response) {
     try {
-        const userId = (req as any).user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -378,7 +376,7 @@ export async function getMyRegistrations(req: Request, res: Response) {
 export async function getRegistrationStatus(req: Request, res: Response) {
     try {
         const { id: eventId } = req.params;
-        const userId = (req as any).user?.id;
+        const userId = req.userId;
 
         // Get event with registration count
         const event = await prisma.event.findUnique({

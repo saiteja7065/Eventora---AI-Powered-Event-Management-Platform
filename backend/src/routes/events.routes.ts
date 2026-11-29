@@ -35,8 +35,8 @@ router.get('/my-events', authenticateUser, getMyEvents);
 // IMPORTANT: Must be before /:id route to prevent route matching conflict
 router.get('/my-registrations', authenticateUser, getMyRegistrations);
 
-// GET /api/events/:id - Get event by ID (public)
-router.get('/:id', getEventById);
+// GET /api/events/:id - Get event by ID (public if published; drafts visible to their creator)
+router.get('/:id', optionalAuth, getEventById);
 
 // POST /api/events/upload-image - Upload event image (requires auth)
 router.post('/upload-image', authenticateUser, uploadMiddleware.single('image'), uploadEventImage);

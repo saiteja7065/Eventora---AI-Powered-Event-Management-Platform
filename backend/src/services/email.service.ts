@@ -1,18 +1,22 @@
 import { Resend } from 'resend';
+import { env } from '../config/env';
 
-// Email configuration
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const FROM_EMAIL = process.env.FROM_EMAIL || 'onboarding@resend.dev';
-const FROM_NAME = process.env.FROM_NAME || 'Eventora Events';
-const APP_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
+const APP_URL = env.frontendUrl;
 
-// Initialize Resend only if API key exists
-let resend: Resend | null = null;
-if (RESEND_API_KEY) {
-    resend = new Resend(RESEND_API_KEY);
-    console.log('✅ Email service initialized with Resend');
-} else {
+// Initialize Resend only if an API key is configured
+const resend: Resend | null = env.resendApiKey ? new Resend(env.resendApiKey) : null;
+if (!resend) {
     console.warn('⚠️  RESEND_API_KEY not set - email notifications disabled');
+}
+
+/** Escape user-provided text before inserting it into email HTML. */
+function esc(value: unknown): string {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 interface SendEmailParams {
@@ -32,7 +36,7 @@ async function sendEmail({ to, subject, html, text }: SendEmailParams) {
 
     try {
         const data = await resend.emails.send({
-            from: `${FROM_NAME} <${FROM_EMAIL}>`,
+            from: `${env.fromName} <${env.fromEmail}>`,
             to: [to],
             subject,
             html,
@@ -104,20 +108,20 @@ export async function sendRegistrationConfirmation(
         <!-- Event Card -->
         <div style="background: linear-gradient(135deg, #00d4ff 0%, #7b2ff7 100%); 
                     padding: 30px; border-radius: 16px; margin: 20px 0;">
-            <h2 style="color: white; margin: 0 0 15px 0; font-size: 24px;">${event.title}</h2>
+            <h2 style="color: white; margin: 0 0 15px 0; font-size: 24px;">${esc(event.title)}</h2>
             <div style="color: rgba(255, 255, 255, 0.9); font-size: 16px; line-height: 1.8;">
                 <p style="margin: 8px 0;">📅 ${formatEventDate(event.startTime)}</p>
                 <p style="margin: 8px 0;">⏰ ${formatEventTime(event.startTime)}</p>
-                <p style="margin: 8px 0;">📍 ${event.city}, ${event.country}</p>
-                ${event.ticketPrice === 0 ? '<p style="margin: 8px 0;">💰 FREE</p>' : `<p style="margin: 8px 0;">💰 ₹${event.ticketPrice}</p>`}
+                <p style="margin: 8px 0;">📍 ${esc(event.city)}, ${esc(event.country)}</p>
+                ${event.ticketPrice === 0 ? '<p style="margin: 8px 0;">💰 FREE</p>' : `<p style="margin: 8px 0;">💰 ₹${esc(event.ticketPrice)}</p>`}
             </div>
         </div>
 
         <!-- Content -->
         <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; margin: 20px 0;">
-            <h3 style="color: #00d4ff; margin: 0 0 15px 0;">Hi ${attendee.name}! 👋</h3>
+            <h3 style="color: #00d4ff; margin: 0 0 15px 0;">Hi ${esc(attendee.name)}! 👋</h3>
             <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0 0 15px 0;">
-                Great news! You're all set for <strong style="color: white;">${event.title}</strong>.
+                Great news! You're all set for <strong style="color: white;">${esc(event.title)}</strong>.
             </p>
             
             <h3 style="color: #00d4ff; margin: 20px 0 15px 0;">What's Next?</h3>
@@ -132,9 +136,9 @@ export async function sendRegistrationConfirmation(
         <div style="background: rgba(255, 255, 255, 0.05); padding: 20px; border-radius: 12px; margin: 20px 0;">
             <h3 style="color: #00d4ff; margin: 0 0 10px 0; font-size: 16px;">Organized By</h3>
             <p style="color: rgba(255, 255, 255, 0.8); margin: 5px 0;">
-                <strong style="color: white;">${organizer.name}</strong>
+                <strong style="color: white;">${esc(organizer.name)}</strong>
             </p>
-            <p style="color: rgba(255, 255, 255, 0.6); margin: 5px 0; font-size: 14px;">${organizer.email}</p>
+            <p style="color: rgba(255, 255, 255, 0.6); margin: 5px 0; font-size: 14px;">${esc(organizer.email)}</p>
         </div>
 
         <!-- Action Buttons -->
@@ -199,10 +203,10 @@ export async function sendOrganizerNotification(
         <!-- Content -->
         <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; margin: 20px 0;">
             <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0 0 15px 0;">
-                Hi ${organizer.name},
+                Hi ${esc(organizer.name)},
             </p>
             <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0 0 15px 0;">
-                Someone just registered for your event <strong style="color: white;">${event.title}</strong>!
+                Someone just registered for your event <strong style="color: white;">${esc(event.title)}</strong>!
             </p>
         </div>
 
@@ -211,10 +215,10 @@ export async function sendOrganizerNotification(
                     padding: 25px; border-radius: 12px; margin: 20px 0;">
             <h3 style="color: white; margin: 0 0 15px 0; font-size: 18px;">New Attendee</h3>
             <p style="color: rgba(255, 255, 255, 0.9); margin: 8px 0; font-size: 16px;">
-                <strong>Name:</strong> ${attendee.name}
+                <strong>Name:</strong> ${esc(attendee.name)}
             </p>
             <p style="color: rgba(255, 255, 255, 0.9); margin: 8px 0; font-size: 16px;">
-                <strong>Email:</strong> ${attendee.email}
+                <strong>Email:</strong> ${esc(attendee.email)}
             </p>
             <p style="color: rgba(255, 255, 255, 0.9); margin: 8px 0; font-size: 16px;">
                 <strong>Registered:</strong> ${new Date().toLocaleString()}
@@ -284,10 +288,10 @@ export async function sendCancellationConfirmation(
         <!-- Content -->
         <div style="background: rgba(255, 255, 255, 0.05); padding: 25px; border-radius: 12px; margin: 20px 0;">
             <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0 0 15px 0;">
-                Hi ${attendee.name},
+                Hi ${esc(attendee.name)},
             </p>
             <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0 0 15px 0;">
-                Your registration for <strong style="color: white;">${event.title}</strong> has been cancelled.
+                Your registration for <strong style="color: white;">${esc(event.title)}</strong> has been cancelled.
             </p>
             <p style="color: rgba(255, 255, 255, 0.6); line-height: 1.6; margin: 0;">
                 Changed your mind? You can register again anytime!
@@ -296,7 +300,7 @@ export async function sendCancellationConfirmation(
 
         <!-- Event Info -->
         <div style="background: rgba(255, 255, 255, 0.05); padding: 20px; border-radius: 12px; margin: 20px 0;">
-            <h3 style="color: #00d4ff; margin: 0 0 15px 0; font-size: 18px;">${event.title}</h3>
+            <h3 style="color: #00d4ff; margin: 0 0 15px 0; font-size: 18px;">${esc(event.title)}</h3>
             <p style="color: rgba(255, 255, 255, 0.7); margin: 5px 0;">
                 📅 ${formatEventDate(event.startTime)}
             </p>

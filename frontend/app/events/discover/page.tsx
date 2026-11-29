@@ -9,21 +9,41 @@ import EventCard from '@/components/EventCard';
 import { FilterChip } from '@/components/FilterChip';
 import { getEvents, GetEventsParams } from '@/lib/api-client';
 import Link from 'next/link';
+import { CATEGORIES } from '@/lib/categories';
 
-const CATEGORIES = [
-    { id: 'technology', label: 'Technology' },
-    { id: 'business', label: 'Business' },
-    { id: 'arts-culture', label: 'Arts & Culture' },
-    { id: 'sports-fitness', label: 'Sports & Fitness' },
-    { id: 'food-drink', label: 'Food & Drink' },
-    { id: 'music', label: 'Music' },
-    { id: 'education', label: 'Education' },
-    { id: 'health-wellness', label: 'Health & Wellness' },
-    { id: 'entertainment', label: 'Entertainment' },
-    { id: 'networking', label: 'Networking' },
-    { id: 'charity', label: 'Charity' },
-    { id: 'lifestyle', label: 'Lifestyle' },
-];
+type SortOption = 'date_asc' | 'date_desc' | 'price_asc' | 'price_desc' | 'newest';
+
+const SORT_PARAMS: Record<SortOption, Pick<GetEventsParams, 'sortBy' | 'sortOrder'>> = {
+    date_asc: { sortBy: 'date', sortOrder: 'asc' },
+    date_desc: { sortBy: 'date', sortOrder: 'desc' },
+    price_asc: { sortBy: 'price', sortOrder: 'asc' },
+    price_desc: { sortBy: 'price', sortOrder: 'desc' },
+    newest: { sortBy: 'createdAt', sortOrder: 'desc' },
+};
+
+/** Convert the date filter into an ISO start/end range (local time). */
+function getDateRange(filter: string, custom: { start: string; end: string }): { startDate?: string; endDate?: string } {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const endOf = (days: number) => new Date(startOfToday.getTime() + days * 24 * 60 * 60 * 1000 - 1);
+
+    switch (filter) {
+        case 'today':
+            return { startDate: startOfToday.toISOString(), endDate: endOf(1).toISOString() };
+        case 'week':
+            return { startDate: startOfToday.toISOString(), endDate: endOf(7).toISOString() };
+        case 'month':
+            return { startDate: startOfToday.toISOString(), endDate: endOf(30).toISOString() };
+        case 'custom':
+            return {
+                startDate: custom.start ? new Date(`${custom.start}T00:00:00`).toISOString() : undefined,
+                endDate: custom.end ? new Date(`${custom.end}T23:59:59.999`).toISOString() : undefined,
+            };
+        default:
+            return {};
+    }
+}
+
 
 export default function DiscoverPage() {
     const [events, setEvents] = useState<any[]>([]);
@@ -43,7 +63,7 @@ export default function DiscoverPage() {
     const [priceRange, setPriceRange] = useState({ min: 0, max: 10000 });
     const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all');
     const [customDateRange, setCustomDateRange] = useState({ start: '', end: '' });
-    const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'price_asc' | 'price_desc' | 'popular'>('newest');
+    const [sortBy, setSortBy] = useState<SortOption>('date_asc');
 
     // Pagination
     const [page, setPage] = useState(1);
@@ -78,8 +98,8 @@ export default function DiscoverPage() {
             city: city || undefined,
             country: country || undefined,
             locationType: locationType || undefined,
-            sortBy: 'date',
-            sortOrder: 'asc'
+            ...SORT_PARAMS[sortBy],
+            ...getDateRange(dateFilter, customDateRange),
         };
 
         // Price filter
@@ -87,6 +107,7 @@ export default function DiscoverPage() {
             params.maxPrice = 0;
         } else if (priceFilter === 'paid') {
             params.minPrice = 0.01;
+            if (priceRange.max < 10000) params.maxPrice = priceRange.max;
         }
 
         const result = await getEvents(params);
@@ -99,7 +120,7 @@ export default function DiscoverPage() {
         }
 
         setLoading(false);
-    }, [page, searchDebounce, selectedCategories, city, country, priceFilter, locationType]);
+    }, [page, searchDebounce, selectedCategories, city, country, priceFilter, priceRange.max, locationType, sortBy, dateFilter, customDateRange]);
 
     useEffect(() => {
         fetchEvents();
@@ -124,7 +145,7 @@ export default function DiscoverPage() {
         setPriceRange({ min: 0, max: 10000 });
         setDateFilter('all');
         setCustomDateRange({ start: '', end: '' });
-        setSortBy('newest');
+        setSortBy('date_asc');
         setPage(1);
     };
 
@@ -203,14 +224,14 @@ export default function DiscoverPage() {
                         <select
                             id="sort"
                             value={sortBy}
-                            onChange={(e) => { setSortBy(e.target.value as any); setPage(1); }}
+                            onChange={(e) => { setSortBy(e.target.value as SortOption); setPage(1); }}
                             className="px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
                         >
-                            <option value="newest">Newest First</option>
-                            <option value="oldest">Oldest First</option>
+                            <option value="date_asc">Date: Soonest First</option>
+                            <option value="date_desc">Date: Latest First</option>
+                            <option value="newest">Recently Added</option>
                             <option value="price_asc">Price: Low to High</option>
                             <option value="price_desc">Price: High to Low</option>
-                            <option value="popular">Most Popular</option>
                         </select>
                     </div>
 

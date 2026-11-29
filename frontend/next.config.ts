@@ -4,12 +4,10 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: '..',
   },
+  // The shared workspace package is consumed as TypeScript source
+  transpilePackages: ['@eventora/shared'],
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'source.unsplash.com',
-      },
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
@@ -19,10 +17,7 @@ const nextConfig: NextConfig = {
         hostname: '**.supabase.co',
       },
       {
-        protocol: 'https',
-        hostname: 'via.placeholder.com',
-      },
-      {
+        // Uploaded images served by the local backend in development
         protocol: 'http',
         hostname: 'localhost',
       },

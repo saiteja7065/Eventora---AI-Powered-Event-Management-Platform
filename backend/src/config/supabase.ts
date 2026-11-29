@@ -1,19 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
-import dotenv from 'dotenv';
+import { env } from './env';
 
-dotenv.config();
-
-// Supabase client for backend (with service key for admin operations)
-const supabaseUrl = process.env.SUPABASE_URL!;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY!;
-
-export const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+/**
+ * Server-side Supabase client using the service key.
+ * Only used to verify user access tokens — never expose this key to the browser.
+ */
+export const supabaseAdmin = createClient(env.supabaseUrl, env.supabaseServiceKey, {
     auth: {
         autoRefreshToken: false,
         persistSession: false,
     },
 });
-
-// Regular client for non-admin operations
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
-export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);

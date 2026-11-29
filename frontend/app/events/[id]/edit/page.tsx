@@ -9,6 +9,15 @@ import { Loader2, Calendar, MapPin, Users, IndianRupee, AlertCircle, Save, X, Ar
 import { useAuth } from '@/lib/auth-context';
 import { getEventById, updateEvent } from '@/lib/api-client';
 import Link from 'next/link';
+import CategoryPicker from '@/components/CategoryPicker';
+import { normalizeCategories } from '@eventora/shared';
+
+/** Format a date for <input type="datetime-local"> in the user's local timezone. */
+function toLocalInputValue(value: string | Date): string {
+    const date = new Date(value);
+    const offsetMs = date.getTimezoneOffset() * 60 * 1000;
+    return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
+}
 
 export default function EditEventPage() {
     const { user } = useAuth();
@@ -55,12 +64,12 @@ export default function EditEventPage() {
                 setFormData({
                     title: eventData.title || '',
                     description: eventData.description || '',
-                    categories: eventData.categories || [],
+                    categories: normalizeCategories(eventData.categories || []),
                     city: eventData.city || '',
                     country: eventData.country || '',
                     locationType: eventData.locationType || 'physical',
-                    startTime: eventData.startTime ? new Date(eventData.startTime).toISOString().slice(0, 16) : '',
-                    endTime: eventData.endTime ? new Date(eventData.endTime).toISOString().slice(0, 16) : '',
+                    startTime: eventData.startTime ? toLocalInputValue(eventData.startTime) : '',
+                    endTime: eventData.endTime ? toLocalInputValue(eventData.endTime) : '',
                     capacity: eventData.capacity?.toString() || '',
                     ticketPrice: eventData.ticketPrice?.toString() || '0',
                 });
@@ -287,26 +296,11 @@ export default function EditEventPage() {
                                     <label className="text-sm font-medium text-text-secondary mb-2 block">
                                         Categories *
                                     </label>
-                                    <input
-                                        type="text"
-                                        required
-                                        defaultValue={formData.categories.join(', ')}
-                                        placeholder="Technology, Networking, Conference (comma-separated)"
-                                        onChange={(e) => {
-                                            const categories = e.target.value.split(',').map(c => c.trim()).filter(Boolean);
-                                            setFormData({ ...formData, categories });
-                                        }}
-                                        className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white"
+                                    <CategoryPicker
+                                        value={formData.categories}
+                                        onChange={(categories) => setFormData({ ...formData, categories })}
+                                        error={validationErrors.categories}
                                     />
-                                    {formData.categories.length > 0 && (
-                                        <div className="flex flex-wrap gap-2 mt-2">
-                                            {formData.categories.map((cat, i) => (
-                                                <span key={i} className="px-3 py-1 rounded-full glass text-sm">
-                                                    {cat}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
                                 </div>
 
                                 {/* Location Type */}

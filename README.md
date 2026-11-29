@@ -1,147 +1,116 @@
 # Eventora – AI-Powered Event Management Platform
 
-> Create **extraordinary events in seconds** with AI-powered event management.
+> Create events in seconds from a one-line idea, discover what's happening near you, and manage attendees in one place.
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-blue)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-green)](https://supabase.com/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38bdf8)](https://tailwindcss.com/)
+[![Groq](https://img.shields.io/badge/AI-Groq-orange)](https://groq.com/)
 
 ## ✨ Features
 
-- 🤖 **AI-Powered Event Creation** - Generate complete event details from a simple text prompt
-- 🎨 **Futuristic UI/UX** - Glass morphism, gradient animations, and smooth transitions
-- 🔐 **Secure Authentication** - Email/password and OAuth (GitHub, Google) via Supabase
-- 📊 **Real-Time Analytics** - Track registrations, attendance, and revenue
-- 🎫 **Digital Ticketing** - QR code generation and check-in system
-- 🔍 **Smart Discovery** - AI-powered event recommendations
+| Status | Feature |
+|---|---|
+| ✅ | **AI event creation** – title, description, categories, location and date from a prompt (Groq) |
+| ✅ | **Cover images** – Unsplash suggestions, optional AI-generated banner (HuggingFace SDXL), or upload your own |
+| ✅ | **Manual event creation**, editing and deletion |
+| ✅ | **Onboarding** – interests and location |
+| ✅ | **Discovery** – search, category / city / price / date / type filters, sorting, pagination |
+| ✅ | **RSVP** – register / cancel, capacity limits, confirmation emails (Resend) |
+| ✅ | **Organizer tools** – attendee list with CSV export |
+| 🚧 | QR-coded tickets and "My Tickets" |
+| 🚧 | QR check-in scanner and analytics dashboard |
+| 🚧 | Free / Pro subscription limits and premium theming |
+| 🚧 | Trending carousel, location-based browsing and personalized recommendations |
 
 ## 🚀 Tech Stack
 
-### Frontend
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS v4
-- **UI Components**: shadcn/ui
-- **Animations**: Framer Motion
-- **Auth**: Supabase Auth
-
-### Backend
-- **Runtime**: Node.js
-- **Framework**: Express
-- **Database**: Supabase (PostgreSQL)
-- **ORM**: Prisma
-- **Validation**: Zod
-
-### AI & Services
-- **AI**: Grok/Gemini API (coming soon)
-- **Images**: Unsplash API (coming soon)
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Framer Motion
+- **Backend:** Node.js, Express, Prisma, Zod (run with `tsx`)
+- **Database & Auth:** Supabase (PostgreSQL + Supabase Auth: email/password, GitHub, Google)
+- **AI & APIs:** Groq (`llama-3.3-70b-versatile`), HuggingFace SDXL, Unsplash, Resend
 
 ## 📦 Project Structure
 
 ```
 eventora/
-├── frontend/          # Next.js frontend application
-├── backend/           # Express backend API
-├── shared/            # Shared TypeScript types
-└── package.json       # Monorepo workspace config
+├── frontend/   # Next.js app (pages, components, API client)
+├── backend/    # Express API
+│   ├── prisma/schema.prisma   # Database schema (source of truth)
+│   └── src/
+│       ├── config/       # env loading, Supabase admin client
+│       ├── controllers/  # Route handlers
+│       ├── middleware/   # auth, rate limiting, uploads
+│       ├── routes/
+│       ├── services/     # Groq AI, banners, Unsplash, email
+│       ├── validation/   # Zod request schemas
+│       └── scripts/      # One-off maintenance scripts
+├── shared/     # Code shared by frontend and backend (event categories, types)
+└── package.json  # npm workspaces
 ```
+
+Event categories live in [`shared/src/categories.ts`](shared/src/categories.ts). The AI generator, onboarding, filters and forms all use this list. Add or rename categories there only.
 
 ## 🛠️ Getting Started
 
 ### Prerequisites
-- Node.js 18+ 
-- npm or yarn
-- Supabase account
+- Node.js 18+
+- A Supabase project
+- A free Groq API key: https://console.groq.com/keys
 
-### Installation
-
-1. **Clone the repository**
+### 1. Install
 ```bash
 git clone https://github.com/saiteja7065/Eventora---AI-Powered-Event-Management-Platform.git
-cd eventora
-```
-
-2. **Install dependencies**
-```bash
+cd Eventora---AI-Powered-Event-Management-Platform
 npm install
 ```
 
-3. **Set up environment variables**
-
-Create `.env` files in both `frontend` and `backend` directories:
-
-**frontend/.env.local**
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-NEXT_PUBLIC_API_URL=http://localhost:5000
+### 2. Environment variables
+Copy the examples and fill in your values:
+```bash
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
 ```
+The backend needs `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL`, `DIRECT_URL` and `GROQ_API_KEY`. Unsplash, HuggingFace and Resend keys are optional, and their features switch off when the key is missing.
 
-**backend/.env**
-```env
-PORT=5000
-NODE_ENV=development
-FRONTEND_URL=http://localhost:3000
-SUPABASE_URL=your_supabase_url
-SUPABASE_ANON_KEY=your_anon_key
-SUPABASE_SERVICE_KEY=your_service_key
-DATABASE_URL=your_database_url
-DIRECT_URL=your_database_url
+> Never commit `.env` files or paste real keys into docs.
+
+### 3. Database
+```bash
+npm run prisma:generate --workspace=backend
+npm run prisma:migrate --workspace=backend
 ```
+See [DATABASE_SETUP.md](DATABASE_SETUP.md) for creating the Supabase project and [AUTH_SETUP.md](AUTH_SETUP.md) for OAuth providers.
 
-4. **Set up Supabase**
-- Create a new Supabase project
-- Run the SQL schema from `backend/prisma/schema.sql`
-- Enable Email authentication in Supabase Dashboard
-
-5. **Run the development servers**
+### 4. Run
 ```bash
 npm run dev
 ```
-
-Visit:
 - Frontend: http://localhost:3000
-- Backend API: http://localhost:5000
+- Backend API: http://localhost:5000 (`GET /health`)
 
-## 🎨 Design Philosophy
+### Useful scripts
+| Command | What it does |
+|---|---|
+| `npm run build` | Type-checks shared + backend, builds the frontend |
+| `npm run db:normalize-categories --workspace=backend` | Dry run: shows how old events' categories map to the current list (add `-- --apply` to save) |
 
-Eventora features a **"Futuristic & Alive"** design aesthetic:
-- Dark mode default with vibrant gradient palettes
-- Glass morphism effects throughout
-- Animated mesh backgrounds
-- Smooth micro-interactions
-- Premium, modern feel
+## 🔌 API overview
 
-## 📖 Documentation
-
-- [Database Setup Guide](DATABASE_SETUP.md)
-- [Authentication Setup](AUTH_SETUP.md)
-
-## 🚧 Development Status
-
-- ✅ Landing page with animations
-- ✅ Authentication system (Email + OAuth)
-- ✅ Database schema
-- ✅ Protected routes
-- 🚧 AI Event Creation (Coming Soon)
-- 🚧 Dashboard (Coming Soon)
-- 🚧 Event Discovery (Coming Soon)
-- 🚧 Ticketing System (Coming Soon)
-
-## 🤝 Contributing
-
-This is a personal project, but feedback and suggestions are welcome!
-
-## 📄 License
-
-MIT License - feel free to use this project for learning purposes.
+| Method | Path | Auth |
+|---|---|---|
+| POST | `/api/ai/generate-event` | required, 20 requests/hour |
+| GET | `/api/events` | public (published events only) |
+| GET | `/api/events/:id` | public; drafts only for their creator |
+| POST / PATCH / DELETE | `/api/events[/:id]` | required (owner only for PATCH/DELETE) |
+| POST | `/api/events/upload-image` | required |
+| GET | `/api/events/my-events`, `/api/events/my-registrations` | required |
+| POST / DELETE | `/api/events/:id/register` | required |
+| GET | `/api/events/:id/attendees` | organizer only |
+| GET / POST / DELETE | `/api/user/preferences` | required |
 
 ## 👨‍💻 Author
 
-**Saiteja**
-- GitHub: [@saiteja7065](https://github.com/saiteja7065)
+**Saiteja** – [@saiteja7065](https://github.com/saiteja7065)
 
----
-
-**Built with ❤️ using Next.js, Supabase, and AI**
+MIT License

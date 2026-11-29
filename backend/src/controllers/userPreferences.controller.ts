@@ -1,7 +1,5 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 /**
  * Create or update user preferences
@@ -9,7 +7,7 @@ const prisma = new PrismaClient();
  */
 export async function createOrUpdatePreferences(req: Request, res: Response) {
     try {
-        const userId = req.user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -71,7 +69,7 @@ export async function createOrUpdatePreferences(req: Request, res: Response) {
  */
 export async function getUserPreferences(req: Request, res: Response) {
     try {
-        const userId = req.user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({
@@ -106,7 +104,7 @@ export async function getUserPreferences(req: Request, res: Response) {
  */
 export async function deleteUserPreferences(req: Request, res: Response) {
     try {
-        const userId = req.user?.id;
+        const userId = req.userId;
 
         if (!userId) {
             return res.status(401).json({

@@ -1,44 +1,49 @@
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
+/**
+ * OAuth callback: exchanges the code for a session, then sends new users
+ * to onboarding and returning users (with saved preferences) to the dashboard.
+ */
 export async function GET(request: Request) {
     const { searchParams, origin } = new URL(request.url);
     const code = searchParams.get('code');
-    const next = searchParams.get('next') ?? '/onboarding'; // Default to onboarding for new users
 
     if (code) {
         const supabase = await createClient();
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
         if (!error && data.session) {
-            // Check if user has completed onboarding by checking preferences
-            const { data: preferences } = await supabase
-                .from('user_preferences')
-                .select('*')
-                .eq('user_id', data.session.user.id)
-                .single();
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+            let hasPreferences = false;
 
-            // Decide where to redirect
-            const redirectPath = preferences ? '/dashboard' : '/onboarding';
+            try {
+                const response = await fetch(`${apiUrl}/api/user/preferences`, {
+                    headers: { Authorization: `Bearer ${data.session.access_token}` },
+                    cache: 'no-store',
+                });
+                if (response.ok) {
+                    const body = await response.json();
+                    hasPreferences = Boolean(body.data);
+                }
+            } catch {
+                // Backend unreachable: fall through to onboarding
+            }
 
+            const redirectPath = hasPreferences ? '/dashboard' : '/onboarding';
             const forwardedHost = request.headers.get('x-forwarded-host');
             const isLocalEnv = process.env.NODE_ENV === 'development';
 
-            if (isLocalEnv) {
-                return NextResponse.redirect(`${origin}${redirectPath}`);
-            } else if (forwardedHost) {
+            if (!isLocalEnv && forwardedHost) {
                 return NextResponse.redirect(`https://${forwardedHost}${redirectPath}`);
-            } else {
-                return NextResponse.redirect(`${origin}${redirectPath}`);
             }
+            return NextResponse.redirect(`${origin}${redirectPath}`);
         }
 
-        // Log error for debugging
         if (error) {
             console.error('OAuth callback error:', error);
         }
     }
 
-    // Return the user to an error page with instructions
-    return NextResponse.redirect(`${origin}/auth/login?error=oauth_failed`);
+    return NextResponse.redirect(`${origin}/login?error=oauth_failed`);
 }

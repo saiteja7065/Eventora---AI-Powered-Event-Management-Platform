@@ -23,7 +23,7 @@ export default function MyRegistrationsPage() {
     useEffect(() => {
         async function fetchRegistrations() {
             if (!user) {
-                router.push('/auth/signin');
+                router.push('/login');
                 return;
             }
 

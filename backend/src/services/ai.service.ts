@@ -1,275 +1,175 @@
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import Groq from 'groq-sdk';
+import { z } from 'zod';
+import { CATEGORIES, normalizeCategories, type CategoryId } from '@eventora/shared';
+import { env } from '../config/env';
 
 /**
- * Production AI Service - Google Gemini
- * Free tier: 60 requests/minute, no billing required
+ * AI event generation using Groq (OpenAI-compatible, very low latency).
+ * Model is configurable with GROQ_MODEL; defaults to llama-3.3-70b-versatile.
  */
-
-// Cache for optimization
-const promptCache = new Map<string, any>();
-const CACHE_TTL = 1000 * 60 * 60; // 1 hour
 
 export interface GeneratedEvent {
     title: string;
     description: string;
-    categories: string[];
+    categories: CategoryId[];
     suggestedLocation: {
         city: string;
         country: string;
         locationType: 'physical' | 'virtual' | 'hybrid';
     };
-    suggestedDate?: string;
-    estimatedDuration?: number;
-    suggestedCapacity?: number;
+    suggestedDate: string;
+    estimatedDuration: number;
+    suggestedCapacity: number;
     keywords: string[];
-    aiGeneratedBanner?: {
-        imageData: string; // base64 encoded image
-        prompt: string;
-        source: 'huggingface-sdxl';
-    };
 }
 
-/**
- * Generate event from user prompt using Gemini
- */
+/** Error with an HTTP status the controller can pass straight to the client. */
+export class AIGenerationError extends Error {
+    constructor(message: string, public status: number = 502) {
+        super(message);
+        this.name = 'AIGenerationError';
+    }
+}
+
+const AI_TIMEOUT_MS = 10_000; // Requirement 8.2: generation within 10 seconds
+
+// Loose schema: the model's JSON is coerced into shape rather than rejected outright
+const aiResponseSchema = z.object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().min(1).max(5000),
+    categories: z.array(z.string()).catch([]),
+    suggestedLocation: z
+        .object({
+            city: z.string().trim().min(1).catch('Hyderabad'),
+            country: z.string().trim().min(1).catch('India'),
+            locationType: z.enum(['physical', 'virtual', 'hybrid']).catch('physical'),
+        })
+        .catch({ city: 'Hyderabad', country: 'India', locationType: 'physical' }),
+    suggestedDate: z.string().optional().catch(undefined),
+    estimatedDuration: z.coerce.number().positive().max(24 * 14).catch(3),
+    suggestedCapacity: z.coerce.number().int().positive().max(1_000_000).catch(100),
+    keywords: z.array(z.string()).catch([]),
+});
+
+// Small in-memory cache so repeated prompts don't spend quota
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 200;
+const cache = new Map<string, { data: GeneratedEvent; timestamp: number }>();
+
+let groqClient: Groq | null = null;
+function getClient(): Groq {
+    if (!env.groqApiKey) {
+        throw new AIGenerationError('AI generation is not configured (GROQ_API_KEY missing). Use manual creation instead.', 503);
+    }
+    groqClient ??= new Groq({ apiKey: env.groqApiKey, timeout: AI_TIMEOUT_MS, maxRetries: 1 });
+    return groqClient;
+}
+
+function buildSystemPrompt(): string {
+    const today = new Date().toISOString().slice(0, 10);
+    const categoryList = CATEGORIES.map((c) => `"${c.id}" (${c.label})`).join(', ');
+
+    return `You are an expert event planner for Eventora, an event platform. Today is ${today}.
+Given a short idea from an organizer, produce complete event details as a JSON object with exactly these keys:
+{
+  "title": string — catchy, professional, max 80 characters,
+  "description": string — engaging 2 short paragraphs (120-200 words) on what attendees will experience,
+  "categories": array of 1-3 ids chosen ONLY from: ${categoryList},
+  "suggestedLocation": { "city": string, "country": string, "locationType": "physical" | "virtual" | "hybrid" },
+  "suggestedDate": ISO 8601 datetime with offset, in the future (default ~1 month from today, 10:00 local time),
+  "estimatedDuration": number of hours,
+  "suggestedCapacity": realistic integer attendee count,
+  "keywords": array of 4-6 short visual keywords for finding a cover photo
+}
+Rules: use the city/country from the idea if given, otherwise default to Hyderabad, India (IST, +05:30).
+Use "virtual" only if the idea is clearly online. Respond with the JSON object only.`;
+}
+
+/** Returns the model's date if it's a valid future date, otherwise ~30 days from now at 10:00. */
+function sanitizeDate(value: string | undefined): string {
+    const parsed = value ? new Date(value) : null;
+    if (parsed && !isNaN(parsed.getTime()) && parsed.getTime() > Date.now()) {
+        return parsed.toISOString();
+    }
+    const fallback = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    fallback.setHours(10, 0, 0, 0);
+    return fallback.toISOString();
+}
+
 export async function generateEventFromPrompt(userPrompt: string): Promise<GeneratedEvent> {
-    // Read API key at runtime
-    const API_KEY = process.env.GEMINI_API_KEY;
-
-    if (!API_KEY) {
-        throw new Error('GEMINI_API_KEY is not set in environment variables');
-    }
-
-    // Check cache first
     const cacheKey = userPrompt.toLowerCase().trim();
-    const cached = promptCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-        console.log('✅ Returning cached AI response');
+    const cached = cache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
         return cached.data;
     }
 
-    console.log(`🤖 Generating event from prompt: "${userPrompt.substring(0, 50)}..."`);
+    const client = getClient();
+    let content: string | null | undefined;
 
     try {
-        // Initialize Gemini with free tier model
-        const genAI = new GoogleGenerativeAI(API_KEY);
-        const model = genAI.getGenerativeModel({
-            model: 'gemini-2.5-flash',
-            generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 2000, // Increased to prevent truncation
-            },
-            safetySettings: [
-                {
-                    category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-                    threshold: HarmBlockThreshold.BLOCK_NONE,
-                },
-                {
-                    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                    threshold: HarmBlockThreshold.BLOCK_NONE,
-                },
+        const completion = await client.chat.completions.create({
+            model: env.groqModel,
+            messages: [
+                { role: 'system', content: buildSystemPrompt() },
+                { role: 'user', content: userPrompt },
             ],
+            response_format: { type: 'json_object' },
+            temperature: 0.7,
+            max_tokens: 1200,
         });
-
-        // Concise prompt for reliable JSON output
-        const systemPrompt = `For: "${userPrompt}"
-
-Generate ONLY valid JSON (no markdown):
-{"title":"event name","description":"brief 1-2 sentence description (max 100 words)","categories":["cat1","cat2"],"suggestedLocation":{"city":"Hyderabad","country":"India","locationType":"physical"},"suggestedDate":"2024-12-15T10:00:00+05:30","estimatedDuration":4,"suggestedCapacity":100,"keywords":["kw1","kw2","kw3"]}
-
-Default to Hyderabad, Telangana, India unless specified. Use IST timezone (+05:30). Keep description concise. Return JSON only:`;
-
-        // Generate content
-        const result = await model.generateContent(systemPrompt);
-        const response = result.response;
-
-        // Check finish reason
-        const finishReason = response.candidates?.[0]?.finishReason;
-        console.log('🏁 Finish reason:', finishReason);
-
-        const responseText = response.text();
-
-        // Log both start and end of response
-        console.log('📝 Response START:', responseText.substring(0, 200));
-        console.log('📝 Response END:', responseText.substring(responseText.length - 100));
-
-        // Clean response - handle multiple formats
-        let cleanedText = responseText.trim();
-
-        // Remove markdown code blocks aggressively  
-        cleanedText = cleanedText.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
-
-        console.log('🧹 Cleaned text length:', cleanedText.length);
-        console.log('🧹 Cleaned START:', cleanedText.substring(0, 100));
-        console.log('🧹 Cleaned END:', cleanedText.substring(cleanedText.length - 100));
-
-        // Find JSON object - use greedy match to get complete object
-        let jsonMatch = cleanedText.match(/\{[\s\S]*\}/);
-
-        // If not found, try to find between first { and last }
-        if (!jsonMatch) {
-            const firstBrace = cleanedText.indexOf('{');
-            const lastBrace = cleanedText.lastIndexOf('}');
-            if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-                jsonMatch = [cleanedText.substring(firstBrace, lastBrace + 1)];
-                console.log('✅ Found JSON using brace method');
-            }
-        } else {
-            console.log('✅ Found JSON using regex');
+        content = completion.choices[0]?.message?.content;
+    } catch (error) {
+        if (error instanceof Groq.APIConnectionTimeoutError) {
+            throw new AIGenerationError('The AI took too long to respond. Please try again or create the event manually.', 504);
         }
-
-        if (!jsonMatch) {
-            console.error('❌ No JSON found');
-            console.error('Full response:', responseText);
-            throw new Error('No valid JSON found in AI response');
+        if (error instanceof Groq.AuthenticationError) {
+            throw new AIGenerationError('AI service is misconfigured (invalid GROQ_API_KEY).', 503);
         }
-
-        console.log('🎯 Extracted JSON length:', jsonMatch[0].length);
-
-        const generatedEvent: GeneratedEvent = JSON.parse(jsonMatch[0]);
-
-        // Validate required fields
-        if (!generatedEvent.title || !generatedEvent.description) {
-            throw new Error('AI response missing required fields');
+        if (error instanceof Groq.RateLimitError) {
+            throw new AIGenerationError('AI service is busy right now. Please wait a minute and try again.', 429);
         }
-
-        // Ensure arrays and defaults
-        if (!Array.isArray(generatedEvent.categories) || generatedEvent.categories.length === 0) {
-            generatedEvent.categories = ['Technology', 'Networking', 'Conference'];
-        }
-
-        if (!Array.isArray(generatedEvent.keywords) || generatedEvent.keywords.length === 0) {
-            generatedEvent.keywords = ['event', 'conference', 'networking', 'professional', 'innovation'];
-        }
-
-        if (!generatedEvent.suggestedLocation) {
-            generatedEvent.suggestedLocation = {
-                city: 'Hyderabad',
-                country: 'India',
-                locationType: 'physical'
-            };
-        }
-
-        generatedEvent.estimatedDuration = generatedEvent.estimatedDuration || 4;
-        generatedEvent.suggestedCapacity = generatedEvent.suggestedCapacity || 100;
-        generatedEvent.suggestedDate = generatedEvent.suggestedDate ||
-            new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString();
-
-        // Cache the result
-        promptCache.set(cacheKey, {
-            data: generatedEvent,
-            timestamp: Date.now()
-        });
-
-        console.log(`✅ Event generated successfully: "${generatedEvent.title}"`);
-        return generatedEvent;
-
-    } catch (error: any) {
-        console.error('❌ Gemini AI Error:', error.message);
-
-        // If API key is invalid, throw clear error
-        if (error.message?.includes('API_KEY_INVALID') || error.message?.includes('API key not valid')) {
-            throw new Error('Invalid Gemini API key. Get a new key from https://aistudio.google.com/app/apikey');
-        }
-
-        throw new Error(`Failed to generate event with AI: ${error.message}`);
-    }
-}
-
-/**
- * Clear cache
- */
-export function clearCache(): void {
-    promptCache.clear();
-    console.log('🗑️ Prompt cache cleared');
-}
-
-/**
- * Generate event banner image using HuggingFace Stable Diffusion
- * Free tier: ~300 requests/hour, no billing required
- */
-export async function generateEventBanner(
-    title: string,
-    description: string,
-    keywords: string[]
-): Promise<{ imageData: string; prompt: string; source: 'huggingface-sdxl' } | null> {
-    const API_KEY = process.env.HUGGINGFACE_API_KEY;
-
-    if (!API_KEY) {
-        console.warn('⚠️ HUGGINGFACE_API_KEY not set, skipping banner generation');
-        return null;
+        console.error('❌ Groq API error:', error);
+        throw new AIGenerationError('AI generation failed. Please try again or create the event manually.');
     }
 
-    // Build a descriptive prompt for the banner
-    const bannerPrompt = `Professional event banner for "${title}". ${description.substring(0, 100)}. Modern, vibrant, high-quality digital art, professional design, ${keywords.slice(0, 3).join(', ')}, landscape orientation, no text`;
-
-    // Check cache first
-    const cacheKey = `banner:${title.toLowerCase().trim()}`;
-    const cached = promptCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-        console.log('✅ Returning cached banner');
-        return cached.data;
+    if (!content) {
+        throw new AIGenerationError('AI returned an empty response. Please try again.');
     }
 
-    console.log(`🎨 Generating event banner with HuggingFace for: "${title}"`);
-
+    let json: unknown;
     try {
-        // Use HuggingFace Inference API
-        const { HfInference } = await import('@huggingface/inference');
-        const hf = new HfInference(API_KEY);
-
-        // Use Stable Diffusion XL for high-quality images
-        // Note: HuggingFace types incorrectly say this returns 'string', but it actually returns a Blob
-        const response: any = await hf.textToImage({
-            model: 'stabilityai/stable-diffusion-xl-base-1.0',
-            inputs: bannerPrompt,
-            parameters: {
-                negative_prompt: 'text, words, letters, watermark, low quality, blurry',
-                num_inference_steps: 30,
-                guidance_scale: 7.5
-            }
-        });
-
-        // Convert response to base64
-        // HuggingFace returns a Blob in the browser, but in Node.js it returns a Blob-like object
-        let buffer: Buffer;
-
-        if (response instanceof Buffer || response instanceof Uint8Array) {
-            // Already a buffer
-            buffer = Buffer.from(response);
-        } else if (typeof response === 'object' && response !== null && 'arrayBuffer' in response) {
-            // It's a Blob-like object
-            const arrayBuffer = await (response as Blob).arrayBuffer();
-            buffer = Buffer.from(arrayBuffer);
-        } else {
-            throw new Error('Unexpected response type from HuggingFace API');
-        }
-
-        const imageData = buffer.toString('base64');
-
-        if (!imageData) {
-            throw new Error('No image data generated');
-        }
-
-        const result = {
-            imageData,
-            prompt: bannerPrompt,
-            source: 'huggingface-sdxl' as const
-        };
-
-        // Cache the result
-        promptCache.set(cacheKey, {
-            data: result,
-            timestamp: Date.now()
-        });
-
-        console.log(`✅ Banner generated successfully with HuggingFace for "${title}"`);
-        return result;
-
-    } catch (error: any) {
-        console.error('❌ HuggingFace API Error:', error.message);
-
-        // Return null on error - caller will use Unsplash fallback
-        return null;
+        json = JSON.parse(content);
+    } catch {
+        console.error('❌ Groq returned invalid JSON:', content.slice(0, 300));
+        throw new AIGenerationError('AI returned an invalid response. Please try again.');
     }
+
+    const parsed = aiResponseSchema.safeParse(json);
+    if (!parsed.success) {
+        console.error('❌ Groq response missing required fields:', parsed.error.issues);
+        throw new AIGenerationError('AI response was incomplete. Please try again.');
+    }
+
+    const ai = parsed.data;
+    const categories = normalizeCategories(ai.categories).slice(0, 3);
+    const keywords = ai.keywords.map((k) => k.trim()).filter(Boolean).slice(0, 6);
+
+    const result: GeneratedEvent = {
+        title: ai.title,
+        description: ai.description,
+        categories: categories.length > 0 ? categories : ['networking'],
+        suggestedLocation: ai.suggestedLocation,
+        suggestedDate: sanitizeDate(ai.suggestedDate),
+        estimatedDuration: ai.estimatedDuration,
+        suggestedCapacity: ai.suggestedCapacity,
+        keywords: keywords.length > 0 ? keywords : [ai.title],
+    };
+
+    if (cache.size >= CACHE_MAX_ENTRIES) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey !== undefined) cache.delete(oldestKey);
+    }
+    cache.set(cacheKey, { data: result, timestamp: Date.now() });
+
+    return result;
 }

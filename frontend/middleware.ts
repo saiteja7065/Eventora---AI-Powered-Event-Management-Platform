@@ -2,32 +2,27 @@ import { updateSession } from '@/lib/supabase/middleware';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+/** Pages that require a signed-in user. */
+const PROTECTED_ROUTES = [
+    /^\/dashboard(\/|$)/,
+    /^\/events\/create(\/|$)/,
+    /^\/events\/[^/]+\/edit(\/|$)/,
+    /^\/my-registrations(\/|$)/,
+    /^\/onboarding(\/|$)/,
+];
+
+/** Pages signed-in users shouldn't see. */
+const AUTH_PAGES = ['/login', '/register'];
+
 export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
-
-    // List of truly protected routes that REQUIRE authentication
-    const protectedRoutes = ['/dashboard', '/events/create', '/profile', '/tickets'];
-    const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route));
-
-    // Public routes that should skip authentication check entirely
-    const publicRoutes = ['/events/discover', '/events/'];
-    const isPublicEventRoute = publicRoutes.some(route => pathname.startsWith(route)) && !pathname.includes('/edit');
-
-    // Skip auth check for public event pages - HUGE performance boost!
-    if (isPublicEventRoute && !isProtectedRoute) {
-        return NextResponse.next();
-    }
-
-    // Only check authentication for protected routes and auth pages
     const { supabaseResponse, user } = await updateSession(request);
 
-    // Redirect authenticated users away from auth pages
-    if (user && (pathname === '/login' || pathname === '/register')) {
+    if (user && AUTH_PAGES.includes(pathname)) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
     }
 
-    // Redirect unauthenticated users from protected routes
-    if (!user && isProtectedRoute) {
+    if (!user && PROTECTED_ROUTES.some((route) => route.test(pathname))) {
         return NextResponse.redirect(new URL('/login', request.url));
     }
 
@@ -35,12 +30,13 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+    // Only run on pages that need an auth decision; public event pages stay fast
     matcher: [
         '/dashboard/:path*',
-        '/events/create/:path*',
-        '/events/:path*',  // Still match to handle /events/[id]/edit
-        '/profile/:path*',
-        '/tickets/:path*',
+        '/events/create',
+        '/events/:id/edit',
+        '/my-registrations/:path*',
+        '/onboarding/:path*',
         '/login',
         '/register',
     ],

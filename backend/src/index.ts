@@ -1,68 +1,62 @@
+// Must be the first import: loads backend/.env before anything reads config
+import { env } from './config/env';
+
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import multer from 'multer';
 import aiRoutes from './routes/ai.routes';
 import eventsRoutes from './routes/events.routes';
 import userPreferencesRoutes from './routes/userPreferences.routes';
 
-// ES module alternative to __dirname
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-// Load environment variables from backend/.env (works from any directory)
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
-const PORT = process.env.PORT || 5000;
 
-// Middleware
-app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
-    credentials: true
-}));
-app.use(express.json({ limit: '10mb' })); // Increased for AI-generated images
+app.use(cors({ origin: env.frontendUrl, credentials: true }));
+app.use(express.json({ limit: '10mb' })); // AI banners are sent as base64
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Serve uploaded files statically
-import fs from 'fs';
+// Uploaded event images (multer writes to uploads/events)
 const uploadsDir = path.resolve(__dirname, '../uploads');
-if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-    console.log('📁 Created uploads directory');
-}
+fs.mkdirSync(path.join(uploadsDir, 'events'), { recursive: true });
 app.use('/uploads', express.static(uploadsDir));
 
-// Health check route
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
     res.json({ status: 'ok', message: 'Eventora API is running' });
 });
 
-// API Routes
 app.use('/api/ai', aiRoutes);
 app.use('/api/events', eventsRoutes);
 app.use('/api/user', userPreferencesRoutes);
 
-// Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    console.error(err.stack);
+// Unknown routes
+app.use((_req, res) => {
+    res.status(404).json({ success: false, error: 'Not found' });
+});
+
+// Error handler
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    if (err instanceof multer.MulterError) {
+        const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image must be smaller than 5MB' : err.message;
+        return res.status(400).json({ success: false, error: message });
+    }
+    if (err?.message?.startsWith('Invalid file type')) {
+        return res.status(400).json({ success: false, error: err.message });
+    }
+
+    console.error(err);
     res.status(500).json({
+        success: false,
         error: 'Internal Server Error',
-        message: process.env.NODE_ENV === 'development' ? err.message : undefined
+        message: env.isDev ? err?.message : undefined,
     });
 });
 
-app.listen(PORT, () => {
-    console.log(`🚀 Eventora API Server running on port ${PORT}`);
-    console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-    console.log(`🔗 Frontend: ${process.env.FRONTEND_URL}`);
-    console.log('');
-    console.log('📋 Available endpoints:');
-    console.log('   GET  /health');
-    console.log('   POST /api/ai/generate-event');
-    console.log('   POST /api/ai/generate-banner');
-    console.log('   GET  /api/events');
-    console.log('   POST /api/events');
-    console.log('');
+app.listen(env.port, () => {
+    console.log(`🚀 Eventora API running on port ${env.port} (${env.nodeEnv})`);
+    console.log(`🔗 Frontend: ${env.frontendUrl}`);
+    console.log(`🤖 AI: Groq (${env.groqModel})${env.groqApiKey ? '' : ' — GROQ_API_KEY missing, AI generation disabled'}`);
 });

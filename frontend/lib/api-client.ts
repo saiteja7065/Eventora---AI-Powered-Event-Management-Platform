@@ -50,6 +50,7 @@ export interface CreateEventRequest {
         url: string;
         alt: string;
         photographer?: string;
+        photographerUrl?: string;
         source: 'unsplash' | 'upload' | 'huggingface-sdxl';
     };
     locationType: 'physical' | 'virtual' | 'hybrid';
@@ -120,7 +121,7 @@ export interface GetEventsParams {
     minPrice?: number;
     maxPrice?: number;
     locationType?: 'physical' | 'virtual' | 'hybrid';
-    sortBy?: 'date' | 'price' | 'startTime';
+    sortBy?: 'date' | 'price' | 'startTime' | 'createdAt';
     sortOrder?: 'asc' | 'desc';
     page?: number;
     limit?: number;
@@ -317,10 +318,16 @@ async function getAuthToken(): Promise<string | null> {
  */
 export async function generateEventFromPrompt(prompt: string): Promise<GeneratedEventResponse> {
     try {
+        const token = await getAuthToken();
+        if (!token) {
+            throw new Error('You must be logged in to generate events');
+        }
+
         const response = await fetch(`${API_URL}/api/ai/generate-event`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`,
             },
             body: JSON.stringify({ prompt }),
         });
@@ -379,8 +386,11 @@ export async function createEvent(eventData: CreateEventRequest) {
  */
 export async function getEventById(id: string): Promise<{ success: boolean; data?: any; error?: string }> {
     try {
+        // Token is optional: lets organizers load their own draft events
+        const token = await getAuthToken();
         const response = await fetch(`${API_URL}/api/events/${id}`, {
             method: 'GET',
+            headers: token ? { 'Authorization': `Bearer ${token}` } : {},
         });
 
         const data = await response.json();

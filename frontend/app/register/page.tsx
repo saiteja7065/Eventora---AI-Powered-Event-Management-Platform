@@ -51,8 +51,8 @@ export default function RegisterPage() {
                 setError(authError.message);
                 setIsLoading(false);
             } else {
-                // Redirect to dashboard instead of login - user is now authenticated
-                router.push('/dashboard');
+                // New users set their interests and location first
+                router.push('/onboarding');
             }
         } catch (err: any) {
             setError(err.message || 'An unexpected error occurred');

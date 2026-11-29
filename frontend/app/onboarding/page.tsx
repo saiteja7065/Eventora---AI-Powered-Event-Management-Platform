@@ -12,21 +12,28 @@ import {
     MapPin, Globe, Bell, Mail, Loader2
 } from 'lucide-react';
 import { saveUserPreferences } from '@/lib/api-client';
+import { CATEGORIES, CATEGORY_COLORS, type CategoryId } from '@/lib/categories';
 
-const INTEREST_CATEGORIES = [
-    { id: 'technology', label: 'Technology', icon: Code, color: 'from-blue-500 to-cyan-500' },
-    { id: 'business', label: 'Business', icon: Briefcase, color: 'from-purple-500 to-pink-500' },
-    { id: 'arts-culture', label: 'Arts & Culture', icon: Palette, color: 'from-orange-500 to-red-500' },
-    { id: 'sports-fitness', label: 'Sports & Fitness', icon: Dumbbell, color: 'from-green-500 to-emerald-500' },
-    { id: 'food-drink', label: 'Food & Drink', icon: Coffee, color: 'from-amber-500 to-yellow-500' },
-    { id: 'music', label: 'Music', icon: Music, color: 'from-pink-500 to-rose-500' },
-    { id: 'education', label: 'Education', icon: GraduationCap, color: 'from-indigo-500 to-blue-500' },
-    { id: 'health-wellness', label: 'Health & Wellness', icon: HeartHealth, color: 'from-teal-500 to-cyan-500' },
-    { id: 'entertainment', label: 'Entertainment', icon: Film, color: 'from-violet-500 to-purple-500' },
-    { id: 'networking', label: 'Networking', icon: Users, color: 'from-blue-600 to-indigo-600' },
-    { id: 'charity', label: 'Charity', icon: Gift, color: 'from-rose-500 to-pink-500' },
-    { id: 'lifestyle', label: 'Lifestyle', icon: Heart, color: 'from-red-500 to-pink-500' },
-];
+const CATEGORY_ICONS: Record<CategoryId, typeof Code> = {
+    technology: Code,
+    business: Briefcase,
+    'arts-culture': Palette,
+    'sports-fitness': Dumbbell,
+    'food-drink': Coffee,
+    music: Music,
+    education: GraduationCap,
+    'health-wellness': HeartHealth,
+    entertainment: Film,
+    networking: Users,
+    charity: Gift,
+    lifestyle: Heart,
+};
+
+const INTEREST_CATEGORIES = CATEGORIES.map((c) => ({
+    ...c,
+    icon: CATEGORY_ICONS[c.id],
+    color: CATEGORY_COLORS[c.id],
+}));
 
 const COUNTRIES = [
     'United States', 'United Kingdom', 'Canada', 'Australia', 'India',

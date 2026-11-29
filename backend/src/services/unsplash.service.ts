@@ -1,13 +1,12 @@
 import axios from 'axios';
+import { env } from '../config/env';
 
 /**
- * Unsplash Image Service
- * Searches for relevant event cover images using Unsplash API
- * Optimized with proper error handling and image selection
+ * Unsplash image search for event cover photos.
+ * Returns an empty list when unavailable — the UI then offers a manual upload.
  */
 
 const UNSPLASH_API_URL = 'https://api.unsplash.com';
-const UNSPLASH_ACCESS_KEY = process.env.UNSPLASH_ACCESS_KEY;
 
 export interface UnsplashImage {
     id: string;
@@ -19,96 +18,50 @@ export interface UnsplashImage {
     downloadUrl: string;
 }
 
-/**
- * Search for event cover images based on keywords
- * @param keywords - Array of search terms
- * @param count - Number of images to return (default: 5)
- * @returns Array of curated images
- */
-export async function searchEventImages(keywords: string[], count: number = 5): Promise<UnsplashImage[]> {
+export async function searchEventImages(keywords: string[], count = 5): Promise<UnsplashImage[]> {
+    if (!env.unsplashAccessKey) {
+        console.warn('⚠️ UNSPLASH_ACCESS_KEY not set, skipping image search');
+        return [];
+    }
+
+    const query = keywords.slice(0, 4).join(' ');
+
     try {
-        // Build search query from keywords
-        const query = keywords.join(' ');
-
-        console.log(`🔍 Searching Unsplash for: "${query}"`);
-
         const response = await axios.get(`${UNSPLASH_API_URL}/search/photos`, {
             params: {
                 query,
                 per_page: count,
                 orientation: 'landscape',
-                content_filter: 'high' // Family-friendly content
+                content_filter: 'high',
             },
-            headers: {
-                'Authorization': `Client-ID ${UNSPLASH_ACCESS_KEY}`
-            },
-            timeout: 5000 // 5 second timeout
+            headers: { Authorization: `Client-ID ${env.unsplashAccessKey}` },
+            timeout: 5000,
         });
 
-        const photos = response.data.results;
-
-        // Transform to our interface
-        const images: UnsplashImage[] = photos.map((photo: any) => ({
+        return response.data.results.map((photo: any) => ({
             id: photo.id,
-            url: photo.urls.regular, // High quality for display
-            thumb: photo.urls.thumb, // Thumbnail for previews
+            url: photo.urls.regular,
+            thumb: photo.urls.small,
             photographer: photo.user.name,
             photographerUrl: photo.user.links.html,
             alt: photo.alt_description || `Event image related to ${query}`,
-            downloadUrl: photo.links.download_location
+            downloadUrl: photo.links.download_location,
         }));
-
-        console.log(`✅ Found ${images.length} images from Unsplash`);
-        return images;
-
     } catch (error: any) {
-        console.error('❌ Unsplash API Error:', error.message);
-
-        // Return placeholder images on error (graceful degradation)
-        return getPlaceholderImages(keywords[0] || 'event', count);
+        console.error('❌ Unsplash API error:', error?.response?.status ?? error?.message);
+        return [];
     }
 }
 
-/**
- * Get placeholder images when Unsplash API fails
- * Uses Unsplash's source API which doesn't require authentication
- */
-function getPlaceholderImages(keyword: string, count: number): UnsplashImage[] {
-    const placeholders: UnsplashImage[] = [];
-
-    for (let i = 0; i < count; i++) {
-        placeholders.push({
-            id: `placeholder-${i}`,
-            url: `https://source.unsplash.com/1200x600/?${keyword},event`,
-            thumb: `https://source.unsplash.com/400x300/?${keyword},event`,
-            photographer: 'Unsplash',
-            photographerUrl: 'https://unsplash.com',
-            alt: `${keyword} event`,
-            downloadUrl: ''
-        });
-    }
-
-    console.log('⚠️ Using placeholder images due to API error');
-    return placeholders;
-}
-
-/**
- * Trigger download tracking for Unsplash (required by their API guidelines)
- * @param downloadUrl - The download URL from the photo object
- */
+/** Unsplash API guidelines require pinging download_location when a photo is used. */
 export async function trackImageDownload(downloadUrl: string): Promise<void> {
+    if (!downloadUrl || !env.unsplashAccessKey) return;
     try {
-        if (!downloadUrl) return;
-
         await axios.get(downloadUrl, {
-            headers: {
-                'Authorization': `Client-ID ${UNSPLASH_ACCESS_KEY}`
-            }
+            headers: { Authorization: `Client-ID ${env.unsplashAccessKey}` },
+            timeout: 5000,
         });
-
-        console.log('✅ Image download tracked');
-    } catch (error) {
-        // Non-critical, just log
-        console.warn('⚠️ Failed to track image download');
+    } catch {
+        console.warn('⚠️ Failed to track Unsplash image download');
     }
 }

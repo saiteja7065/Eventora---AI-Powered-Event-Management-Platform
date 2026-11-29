@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { getCategoryColor, getCategoryLabel } from '@/lib/categories';
 import { motion } from 'framer-motion';
 import { MapPin, Calendar, IndianRupee, Users, Edit, Trash2, Eye } from 'lucide-react';
 import { Card } from './ui/card';
@@ -50,21 +51,6 @@ export default function DashboardEventCard({ event, onDelete }: DashboardEventCa
     // Format price
     const priceDisplay = event.ticketPrice === 0 ? 'FREE' : `₹${event.ticketPrice.toFixed(2)}`;
 
-    // Category badge colors
-    const categoryColors: Record<string, string> = {
-        technology: 'from-blue-500 to-cyan-500',
-        business: 'from-purple-500 to-pink-500',
-        'arts-culture': 'from-orange-500 to-red-500',
-        'sports-fitness': 'from-green-500 to-emerald-500',
-        'food-drink': 'from-amber-500 to-yellow-500',
-        music: 'from-pink-500 to-rose-500',
-        education: 'from-indigo-500 to-blue-500',
-        'health-wellness': 'from-teal-500 to-cyan-500',
-        entertainment: 'from-violet-500 to-purple-500',
-        networking: 'from-blue-600 to-indigo-600',
-        charity: 'from-rose-500 to-pink-500',
-        lifestyle: 'from-red-500 to-pink-500'
-    };
 
     const handleEdit = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -120,13 +106,13 @@ export default function DashboardEventCard({ event, onDelete }: DashboardEventCa
                     {/* Category Badges */}
                     <div className="absolute top-4 right-4 flex gap-2">
                         {event.categories.slice(0, 2).map((category) => {
-                            const gradient = categoryColors[category] || 'from-gray-500 to-gray-600';
+                            const gradient = getCategoryColor(category);
                             return (
                                 <div
                                     key={category}
                                     className={`px-2 py-1 rounded-md text-xs font-medium text-white bg-gradient-to-r ${gradient} backdrop-blur-sm`}
                                 >
-                                    {category.replace('-', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                                    {getCategoryLabel(category)}
                                 </div>
                             );
                         })}

@@ -1,128 +1,50 @@
 import { Request, Response } from 'express';
-import { generateEventFromPrompt, generateEventBanner } from '../services/ai.service';
+import { z } from 'zod';
+import { generateEventFromPrompt, AIGenerationError } from '../services/ai.service';
+import { generateEventBanner } from '../services/banner.service';
 import { searchEventImages } from '../services/unsplash.service';
+import { formatZodError } from '../validation/events.schema';
 
-/**
- * AI Controller
- * Handles AI-powered event generation requests
- */
+const generateEventSchema = z.object({
+    prompt: z
+        .string({ required_error: 'Prompt is required' })
+        .trim()
+        .min(10, 'Prompt must be at least 10 characters long')
+        .max(500, 'Prompt must be less than 500 characters'),
+});
 
 /**
  * POST /api/ai/generate-event
- * Generate event details from a user prompt
+ * Generate event details, cover image options and (optionally) an AI banner from a prompt.
  */
 export async function generateEvent(req: Request, res: Response) {
-    try {
-        const { prompt } = req.body;
-
-        // Validation
-        if (!prompt || typeof prompt !== 'string') {
-            return res.status(400).json({
-                success: false,
-                error: 'Prompt is required and must be a string'
-            });
-        }
-
-        if (prompt.trim().length < 10) {
-            return res.status(400).json({
-                success: false,
-                error: 'Prompt must be at least 10 characters long'
-            });
-        }
-
-        if (prompt.length > 500) {
-            return res.status(400).json({
-                success: false,
-                error: 'Prompt must be less than 500 characters'
-            });
-        }
-
-        console.log(`🤖 Generating event from prompt: "${prompt.substring(0, 50)}..."`);
-
-        // Generate event details and fetch images in parallel (optimization)
-        const [eventDetails, images] = await Promise.all([
-            generateEventFromPrompt(prompt),
-            // We'll fetch images after getting keywords, but prepare the call
-            Promise.resolve(null)
-        ]);
-
-        // Now search for images and generate AI banner using the keywords from AI
-        const [coverImages, aiBanner] = await Promise.all([
-            searchEventImages(eventDetails.keywords, 5),
-            generateEventBanner(eventDetails.title, eventDetails.description, eventDetails.keywords)
-        ]);
-
-        // Add AI banner to event details if generated
-        if (aiBanner) {
-            eventDetails.aiGeneratedBanner = aiBanner;
-        }
-
-        // Combine results
-        const result = {
-            ...eventDetails,
-            coverImages
-        };
-
-        console.log(`✅ Event generated: "${result.title}"`);
-
-        res.json({
-            success: true,
-            data: result
-        });
-
-    } catch (error: any) {
-        console.error('❌ Error generating event:', error);
-        res.status(500).json({
-            success: false,
-            error: error.message || 'Failed to generate event'
-        });
+    const parsed = generateEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: formatZodError(parsed.error) });
     }
-}
 
-/**
- * POST /api/ai/generate-banner
- * Generate event banner image from event details
- */
-export async function generateBanner(req: Request, res: Response) {
     try {
-        const { title, description, keywords } = req.body;
+        const eventDetails = await generateEventFromPrompt(parsed.data.prompt);
 
-        // Validation
-        if (!title || !description) {
-            return res.status(400).json({
-                success: false,
-                error: 'Title and description are required'
-            });
-        }
-
-        if (!keywords || !Array.isArray(keywords) || keywords.length === 0) {
-            return res.status(400).json({
-                success: false,
-                error: 'Keywords array is required'
-            });
-        }
-
-        console.log(`🎨 Generating banner for: "${title}"`);
-
-        const banner = await generateEventBanner(title, description, keywords);
-
-        if (!banner) {
-            return res.status(500).json({
-                success: false,
-                error: 'Failed to generate banner. Please try again.'
-            });
-        }
+        // Image search and banner generation are independent and both optional
+        const [coverImages, aiGeneratedBanner] = await Promise.all([
+            searchEventImages(eventDetails.keywords, 5),
+            generateEventBanner(eventDetails.title, eventDetails.description, eventDetails.keywords),
+        ]);
 
         res.json({
             success: true,
-            data: banner
+            data: {
+                ...eventDetails,
+                coverImages,
+                ...(aiGeneratedBanner ? { aiGeneratedBanner } : {}),
+            },
         });
-
-    } catch (error: any) {
-        console.error('❌ Error generating banner:', error);
-        res.status(500).json({
-            success: false,
-            error: error.message || 'Failed to generate banner'
-        });
+    } catch (error) {
+        if (error instanceof AIGenerationError) {
+            return res.status(error.status).json({ success: false, error: error.message });
+        }
+        console.error('❌ Error generating event:', error);
+        res.status(500).json({ success: false, error: 'Failed to generate event' });
     }
 }

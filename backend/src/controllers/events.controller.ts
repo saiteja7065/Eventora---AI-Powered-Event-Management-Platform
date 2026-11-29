@@ -1,224 +1,116 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import type { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import {
+    createEventSchema,
+    updateEventSchema,
+    listEventsQuerySchema,
+    myEventsQuerySchema,
+    formatZodError,
+} from '../validation/events.schema';
 
 /**
- * Events Controller
- * Handles CRUD operations for events
+ * Events Controller — CRUD for events
  */
+
+/** Public-safe organizer fields (no email). */
+const creatorSelect = { select: { id: true, name: true, avatar: true } } as const;
 
 /**
  * POST /api/events/upload-image
- * Upload event image
  */
 export async function uploadEventImage(req: Request, res: Response) {
-    try {
-        if (!req.file) {
-            return res.status(400).json({
-                success: false,
-                error: 'No file uploaded'
-            });
-        }
-
-        // Construct the URL for the uploaded image
-        const imageUrl = `/uploads/events/${req.file.filename}`;
-
-        console.log(`✅ Image uploaded: ${req.file.filename}`);
-
-        res.status(200).json({
-            success: true,
-            data: {
-                url: imageUrl,
-                filename: req.file.filename,
-                size: req.file.size,
-                mimetype: req.file.mimetype
-            }
-        });
-
-    } catch (error: any) {
-        console.error('❌ Error uploading image:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to upload image'
-        });
+    if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file uploaded' });
     }
+
+    res.status(200).json({
+        success: true,
+        data: {
+            url: `/uploads/events/${req.file.filename}`,
+            filename: req.file.filename,
+            size: req.file.size,
+            mimetype: req.file.mimetype,
+        },
+    });
 }
 
 /**
  * POST /api/events
- * Create a new event
  */
 export async function createEvent(req: Request, res: Response) {
+    const parsed = createEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: formatZodError(parsed.error) });
+    }
+
     try {
-        const userId = (req as any).userId; // From auth middleware
-
-        const {
-            title,
-            description,
-            categories,
-            coverImage,
-            locationType,
-            address,
-            city,
-            country,
-            coordinates,
-            virtualLink,
-            startTime,
-            endTime,
-            timezone,
-            capacity,
-            ticketPrice
-        } = req.body;
-
-        // Validation
-        if (!title || !description || !city || !country || !startTime || !endTime) {
-            return res.status(400).json({
-                success: false,
-                error: 'Missing required fields: title, description, city, country, startTime, endTime'
-            });
-        }
-
-        // Create event
+        const { coordinates, ...data } = parsed.data;
         const event = await prisma.event.create({
             data: {
-                title,
-                description,
-                categories: categories || [],
-                coverImage: coverImage || { url: '', alt: '' },
-                locationType: locationType || 'physical',
-                address,
-                city,
-                country,
-                coordinates,
-                virtualLink,
-                startTime: new Date(startTime),
-                endTime: new Date(endTime),
-                timezone: timezone || 'Asia/Kolkata',
-                capacity: capacity ? parseInt(capacity) : null,
-                ticketPrice: ticketPrice ? parseFloat(ticketPrice) : 0,
-                creatorId: userId,
-                status: 'PUBLISHED'
-            }
+                ...data,
+                coordinates: coordinates ?? undefined,
+                creatorId: req.userId!,
+                status: 'PUBLISHED',
+            },
         });
 
-        console.log(`✅ Event created: ${event.id} - "${event.title}"`);
-
-        res.status(201).json({
-            success: true,
-            data: event
-        });
-
-    } catch (error: any) {
+        res.status(201).json({ success: true, data: event });
+    } catch (error) {
         console.error('❌ Error creating event:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to create event'
-        });
+        res.status(500).json({ success: false, error: 'Failed to create event' });
     }
 }
 
 /**
  * GET /api/events
- * Get all events with advanced filtering, search, and pagination
+ * Public listing of published events with filtering, search and pagination.
  */
 export async function getEvents(req: Request, res: Response) {
+    const parsed = listEventsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: formatZodError(parsed.error) });
+    }
+    const q = parsed.data;
+
     try {
-        const {
-            search,
-            categories,
-            city,
-            country,
-            startDate,
-            endDate,
-            minPrice,
-            maxPrice,
-            locationType,
-            sortBy = 'startTime',
-            sortOrder = 'asc',
-            page = '1',
-            limit = '12',  // Increased default from 6
-            status = 'PUBLISHED' // Only show published events by default
-        } = req.query;
+        const where: Prisma.EventWhereInput = { status: 'PUBLISHED' };
 
-        const pageNum = parseInt(page as string);
-        const limitNum = parseInt(limit as string);
-        const skip = (pageNum - 1) * limitNum;
-
-        // Build filter conditions
-        const where: any = {
-            status: status // Filter by status (PUBLISHED by default)
-        };
-
-        // Text search in title and description
-        if (search) {
+        if (q.search) {
             where.OR = [
-                { title: { contains: search as string, mode: 'insensitive' } },
-                { description: { contains: search as string, mode: 'insensitive' } }
+                { title: { contains: q.search, mode: 'insensitive' } },
+                { description: { contains: q.search, mode: 'insensitive' } },
             ];
         }
-
-        // Category filter (multiple categories)
-        if (categories) {
-            const categoryArray = typeof categories === 'string'
-                ? categories.split(',')
-                : categories;
-            where.categories = {
-                hasSome: categoryArray
+        if (q.categories && q.categories.length > 0) {
+            where.categories = { hasSome: q.categories };
+        }
+        if (q.city) where.city = { contains: q.city, mode: 'insensitive' };
+        if (q.country) where.country = { contains: q.country, mode: 'insensitive' };
+        if (q.startDate || q.endDate) {
+            where.startTime = {
+                ...(q.startDate ? { gte: q.startDate } : {}),
+                ...(q.endDate ? { lte: q.endDate } : {}),
             };
         }
-
-        // Location filters
-        if (city) {
-            where.city = { contains: city as string, mode: 'insensitive' };
+        if (q.minPrice !== undefined || q.maxPrice !== undefined) {
+            where.ticketPrice = {
+                ...(q.minPrice !== undefined ? { gte: q.minPrice } : {}),
+                ...(q.maxPrice !== undefined ? { lte: q.maxPrice } : {}),
+            };
         }
-        if (country) {
-            where.country = { contains: country as string, mode: 'insensitive' };
-        }
+        if (q.locationType) where.locationType = q.locationType;
 
-        // Date range filter
-        if (startDate || endDate) {
-            where.startTime = {};
-            if (startDate) {
-                where.startTime.gte = new Date(startDate as string);
-            }
-            if (endDate) {
-                where.startTime.lte = new Date(endDate as string);
-            }
-        }
+        const orderBy: Prisma.EventOrderByWithRelationInput =
+            q.sortBy === 'price' ? { ticketPrice: q.sortOrder }
+                : q.sortBy === 'createdAt' ? { createdAt: q.sortOrder }
+                    : { startTime: q.sortOrder };
 
-        // Price range filter
-        if (minPrice !== undefined || maxPrice !== undefined) {
-            where.ticketPrice = {};
-            if (minPrice !== undefined) {
-                where.ticketPrice.gte = parseFloat(minPrice as string);
-            }
-            if (maxPrice !== undefined) {
-                where.ticketPrice.lte = parseFloat(maxPrice as string);
-            }
-        }
-
-        // Location type filter
-        if (locationType) {
-            where.locationType = locationType;
-        }
-
-        // Build sort object
-        const orderBy: any = {};
-        if (sortBy === 'price') {
-            orderBy.ticketPrice = sortOrder;
-        } else if (sortBy === 'date') {
-            orderBy.startTime = sortOrder;
-        } else {
-            orderBy[sortBy as string] = sortOrder;
-        }
-
-        // Get events and total count in parallel
         const [events, total] = await Promise.all([
             prisma.event.findMany({
                 where,
-                skip,
-                take: limitNum,
+                skip: (q.page - 1) * q.limit,
+                take: q.limit,
                 orderBy,
                 select: {
                     id: true,
@@ -233,223 +125,133 @@ export async function getEvents(req: Request, res: Response) {
                     ticketPrice: true,
                     capacity: true,
                     locationType: true,
-                    creator: {
-                        select: {
-                            id: true,
-                            name: true,
-                            email: true
-                        }
-                    }
-                }
+                    creator: creatorSelect,
+                },
             }),
-            prisma.event.count({ where })
+            prisma.event.count({ where }),
         ]);
 
-        const totalPages = Math.ceil(total / limitNum);
-        const hasMore = pageNum < totalPages;
+        const totalPages = Math.ceil(total / q.limit);
 
-        // Add cache headers for performance
         res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
-
         res.status(200).json({
             success: true,
             data: {
                 events,
-                pagination: {
-                    page: pageNum,
-                    limit: limitNum,
-                    total,
-                    totalPages,
-                    hasMore
-                }
-            }
+                pagination: { page: q.page, limit: q.limit, total, totalPages, hasMore: q.page < totalPages },
+            },
         });
-
-    } catch (error: any) {
+    } catch (error) {
         console.error('❌ Error fetching events:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to fetch events'
-        });
+        res.status(500).json({ success: false, error: 'Failed to fetch events' });
     }
 }
 
 /**
  * GET /api/events/:id
- * Get a single event by ID
+ * Published events are public; drafts/cancelled events are only visible to their creator.
  */
 export async function getEventById(req: Request, res: Response) {
     try {
-        const { id } = req.params;
-
         const event = await prisma.event.findUnique({
-            where: { id },
-            include: {
-                creator: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                        avatar: true
-                    }
-                }
-            }
+            where: { id: req.params.id },
+            include: { creator: creatorSelect },
         });
 
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                error: 'Event not found'
-            });
+        if (!event || (event.status !== 'PUBLISHED' && event.creatorId !== req.userId)) {
+            return res.status(404).json({ success: false, error: 'Event not found' });
         }
 
-        res.json({
-            success: true,
-            data: event
-        });
-
-    } catch (error: any) {
+        res.json({ success: true, data: event });
+    } catch (error) {
         console.error('❌ Error fetching event:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to fetch event'
-        });
+        res.status(500).json({ success: false, error: 'Failed to fetch event' });
     }
 }
 
 /**
  * PATCH /api/events/:id
- * Update an event
  */
 export async function updateEvent(req: Request, res: Response) {
+    const parsed = updateEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: formatZodError(parsed.error) });
+    }
+
     try {
         const { id } = req.params;
-        const userId = (req as any).userId;
+        const existing = await prisma.event.findUnique({ where: { id } });
 
-        // Check if event exists and user is the creator
-        const existingEvent = await prisma.event.findUnique({
-            where: { id }
-        });
-
-        if (!existingEvent) {
-            return res.status(404).json({
-                success: false,
-                error: 'Event not found'
-            });
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Event not found' });
+        }
+        if (existing.creatorId !== req.userId) {
+            return res.status(403).json({ success: false, error: 'You are not authorized to update this event' });
         }
 
-        if (existingEvent.creatorId !== userId) {
-            return res.status(403).json({
-                success: false,
-                error: 'You are not authorized to update this event'
-            });
+        const start = parsed.data.startTime ?? existing.startTime;
+        const end = parsed.data.endTime ?? existing.endTime;
+        if (end <= start) {
+            return res.status(400).json({ success: false, error: 'endTime: End time must be after start time' });
         }
 
-        // Update event
+        const { coordinates, ...data } = parsed.data;
         const updatedEvent = await prisma.event.update({
             where: { id },
-            data: req.body
+            data: {
+                ...data,
+                ...(coordinates !== undefined ? { coordinates: coordinates ?? undefined } : {}),
+            },
         });
 
-        console.log(`✅ Event updated: ${id}`);
-
-        res.json({
-            success: true,
-            data: updatedEvent
-        });
-
-    } catch (error: any) {
+        res.json({ success: true, data: updatedEvent });
+    } catch (error) {
         console.error('❌ Error updating event:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to update event'
-        });
+        res.status(500).json({ success: false, error: 'Failed to update event' });
     }
 }
 
 /**
  * DELETE /api/events/:id
- * Delete an event
  */
 export async function deleteEvent(req: Request, res: Response) {
     try {
         const { id } = req.params;
-        const userId = (req as any).userId;
+        const existing = await prisma.event.findUnique({ where: { id } });
 
-        // Check if event exists and user is the creator
-        const existingEvent = await prisma.event.findUnique({
-            where: { id }
-        });
-
-        if (!existingEvent) {
-            return res.status(404).json({
-                success: false,
-                error: 'Event not found'
-            });
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Event not found' });
+        }
+        if (existing.creatorId !== req.userId) {
+            return res.status(403).json({ success: false, error: 'You are not authorized to delete this event' });
         }
 
-        if (existingEvent.creatorId !== userId) {
-            return res.status(403).json({
-                success: false,
-                error: 'You are not authorized to delete this event'
-            });
-        }
-
-        // Delete event
-        await prisma.event.delete({
-            where: { id }
-        });
-
-        console.log(`✅ Event deleted: ${id}`);
-
-        res.json({
-            success: true,
-            message: 'Event deleted successfully'
-        });
-
-    } catch (error: any) {
+        await prisma.event.delete({ where: { id } });
+        res.json({ success: true, message: 'Event deleted successfully' });
+    } catch (error) {
         console.error('❌ Error deleting event:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to delete event'
-        });
+        res.status(500).json({ success: false, error: 'Failed to delete event' });
     }
 }
 
 /**
  * GET /api/events/my-events
- * Get events created by the authenticated user
+ * Events created by the authenticated user.
  */
 export async function getMyEvents(req: Request, res: Response) {
+    const parsed = myEventsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+        return res.status(400).json({ success: false, error: formatZodError(parsed.error) });
+    }
+    const { status, sortBy, sortOrder } = parsed.data;
+
     try {
-        const userId = (req as any).user?.id;
-
-        if (!userId) {
-            return res.status(401).json({
-                success: false,
-                error: 'Authentication required'
-            });
-        }
-
-        const {
-            status,
-            sortBy = 'createdAt',
-            sortOrder = 'desc'
-        } = req.query;
-
-        // Build where clause
-        const where: any = {
-            creatorId: userId
-        };
-
-        if (status && status !== 'all') {
-            where.status = status;
-        }
-
-        // Fetch user's events
         const events = await prisma.event.findMany({
-            where,
-            orderBy: { [sortBy as string]: sortOrder },
+            where: {
+                creatorId: req.userId!,
+                ...(status !== 'all' ? { status } : {}),
+            },
+            orderBy: { [sortBy]: sortOrder },
             select: {
                 id: true,
                 title: true,
@@ -464,33 +266,25 @@ export async function getMyEvents(req: Request, res: Response) {
                 ticketPrice: true,
                 capacity: true,
                 locationType: true,
-                createdAt: true
-            }
+                createdAt: true,
+                _count: { select: { registrations: { where: { status: 'CONFIRMED' } } } },
+            },
         });
 
-        // Calculate statistics for each event
-        const eventsWithStats = events.map(event => ({
+        const now = new Date();
+        const eventsWithStats = events.map(({ _count, ...event }) => ({
             ...event,
             stats: {
-                views: 0, // Placeholder for future analytics implementation
-                rsvps: 0, // Placeholder for future ticketing implementation
-                isUpcoming: new Date(event.startTime) > new Date(),
-                isPast: new Date(event.endTime) < new Date()
-            }
+                views: 0, // Not tracked yet (analytics milestone)
+                rsvps: _count.registrations,
+                isUpcoming: event.startTime > now,
+                isPast: event.endTime < now,
+            },
         }));
 
-        console.log(`✅ Fetched ${events.length} events for user ${userId}`);
-
-        res.status(200).json({
-            success: true,
-            data: eventsWithStats
-        });
-
-    } catch (error: any) {
+        res.status(200).json({ success: true, data: eventsWithStats });
+    } catch (error) {
         console.error('❌ Error fetching user events:', error);
-        res.status(500).json({
-            success: false,
-            error: 'Failed to fetch your events'
-        });
+        res.status(500).json({ success: false, error: 'Failed to fetch your events' });
     }
 }

@@ -1,4 +1,5 @@
 // Shared Types and Interfaces for Eventora
+import type { CategoryId } from './categories';
 
 // ============================================
 // User Types
@@ -56,17 +57,7 @@ export interface Event {
     updatedAt: Date;
 }
 
-export type EventCategory =
-    | 'technology'
-    | 'business'
-    | 'arts'
-    | 'music'
-    | 'sports'
-    | 'food'
-    | 'education'
-    | 'health'
-    | 'networking'
-    | 'entertainment';
+export type EventCategory = CategoryId;
 
 export interface EventImage {
     url: string;

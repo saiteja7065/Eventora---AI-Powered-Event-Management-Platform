@@ -4,11 +4,25 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sparkles, Wand2, Loader2, Image as ImageIcon, Calendar, MapPin, Users, DollarSign, AlertCircle, Edit3, Upload, ArrowLeft } from 'lucide-react';
+import { Sparkles, Wand2, Loader2, Image as ImageIcon, Calendar, MapPin, Users, IndianRupee, AlertCircle, Edit3, Upload, ArrowLeft, Globe } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useRouter } from 'next/navigation';
-import { generateEventFromPrompt, createEvent, uploadEventImage } from '@/lib/api-client';
+import { generateEventFromPrompt, createEvent, uploadEventImage, type CreateEventRequest } from '@/lib/api-client';
 import Link from 'next/link';
+import CategoryPicker from '@/components/CategoryPicker';
+
+// Cover image selection: values >= 0 are Unsplash image indexes
+const AI_BANNER = -1;
+const UPLOADED_IMAGE = -2;
+
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+
+function validateImageFile(file: File): string | null {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) return 'Only JPEG, PNG, and WebP images are allowed';
+    if (file.size > MAX_IMAGE_SIZE) return 'Image size must be less than 5MB';
+    return null;
+}
 
 export default function CreateEventPage() {
     const { user } = useAuth();
@@ -22,6 +36,8 @@ export default function CreateEventPage() {
     const [isGenerating, setIsGenerating] = useState(false);
     const [generatedEvent, setGeneratedEvent] = useState<any>(null);
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+    const [aiCategories, setAiCategories] = useState<string[]>([]);
+    const [aiUploadedImage, setAiUploadedImage] = useState<{ file: File; preview: string } | null>(null);
 
     // Manual mode state
     const [manualFormData, setManualFormData] = useState({
@@ -61,8 +77,14 @@ export default function CreateEventPage() {
 
             if (response.success && response.data) {
                 setGeneratedEvent(response.data);
-                // Pre-select AI banner if available, otherwise first Unsplash image
-                setSelectedImageIndex(response.data.aiGeneratedBanner ? -1 : 0);
+                setAiCategories(response.data.categories);
+                setAiUploadedImage(null);
+                // Pre-select AI banner if available, otherwise first Unsplash image, otherwise upload
+                setSelectedImageIndex(
+                    response.data.aiGeneratedBanner ? AI_BANNER
+                        : response.data.coverImages.length > 0 ? 0
+                            : UPLOADED_IMAGE
+                );
             } else {
                 setError(response.error || 'Failed to generate event. Please try again.');
             }
@@ -83,55 +105,65 @@ export default function CreateEventPage() {
         setError(null);
 
         try {
-            // Get form values
             const form = document.getElementById('event-form') as HTMLFormElement;
             const formData = new FormData(form);
 
-            // Determine which image is selected
-            let coverImage: any;
+            const startTimeValue = formData.get('startTime') as string;
+            const city = (formData.get('city') as string)?.trim();
+            const country = (formData.get('country') as string)?.trim();
 
-            if (selectedImageIndex === -1 && generatedEvent.aiGeneratedBanner) {
-                // AI-generated banner is selected
+            if (!startTimeValue) throw new Error('Please choose a start date and time');
+            const startDate = new Date(startTimeValue);
+            if (startDate <= new Date()) throw new Error('Event must start in the future');
+            if (!city || !country) throw new Error('Please enter both city and country');
+            if (aiCategories.length === 0) throw new Error('Select at least one category');
+
+            // Resolve the selected cover image
+            let coverImage: CreateEventRequest['coverImage'];
+            if (selectedImageIndex === AI_BANNER && generatedEvent.aiGeneratedBanner) {
                 coverImage = {
                     url: `data:image/png;base64,${generatedEvent.aiGeneratedBanner.imageData}`,
                     alt: 'AI Generated Banner',
                     photographer: 'HuggingFace AI',
-                    source: 'huggingface-sdxl' as const
+                    source: 'huggingface-sdxl',
                 };
+            } else if (selectedImageIndex === UPLOADED_IMAGE) {
+                if (!aiUploadedImage) throw new Error('Please upload a cover image');
+                const uploadResult = await uploadEventImage(aiUploadedImage.file);
+                if (!uploadResult.success || !uploadResult.data) {
+                    throw new Error(uploadResult.error || 'Failed to upload image');
+                }
+                coverImage = { url: uploadResult.data.url, alt: formData.get('title') as string, source: 'upload' };
             } else {
-                // Unsplash image is selected
                 const selectedImage = generatedEvent.coverImages[selectedImageIndex];
+                if (!selectedImage) throw new Error('Please choose a cover image');
                 coverImage = {
                     url: selectedImage.url,
                     alt: selectedImage.alt,
                     photographer: selectedImage.photographer,
-                    source: 'unsplash' as const
+                    photographerUrl: selectedImage.photographerUrl,
+                    source: 'unsplash',
                 };
             }
 
-            const eventData = {
+            // End time = start + AI-estimated duration
+            const durationHours = generatedEvent.estimatedDuration || 2;
+            const endDate = new Date(startDate.getTime() + durationHours * 60 * 60 * 1000);
+
+            await createEvent({
                 title: formData.get('title') as string,
                 description: formData.get('description') as string,
-                categories: generatedEvent.categories,
+                categories: aiCategories,
                 coverImage,
                 locationType: generatedEvent.suggestedLocation.locationType,
-                city: formData.get('city') as string,
-                country: generatedEvent.suggestedLocation.country,
-                startTime: formData.get('startTime') as string,
-                endTime: '', // Calculate from startTime + duration
+                city,
+                country,
+                startTime: startDate.toISOString(),
+                endTime: endDate.toISOString(),
                 capacity: parseInt(formData.get('capacity') as string) || undefined,
                 ticketPrice: parseFloat(formData.get('ticketPrice') as string) || 0,
-            };
+            });
 
-            // Calculate endTime based on start + estimated duration
-            const startDate = new Date(eventData.startTime);
-            const durationHours = generatedEvent.estimatedDuration || 2;
-            startDate.setHours(startDate.getHours() + durationHours);
-            eventData.endTime = startDate.toISOString();
-
-            await createEvent(eventData);
-
-            // Success! Redirect to dashboard or events list
             router.push('/dashboard');
         } catch (err: any) {
             setError(err.message || 'Failed to create event');
@@ -168,14 +200,8 @@ export default function CreateEventPage() {
 
         // Validate image file
         if (manualFormData.uploadedImage) {
-            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-            if (!allowedTypes.includes(manualFormData.uploadedImage.type)) {
-                errors.uploadedImage = 'Only JPEG, PNG, and WebP images are allowed';
-            }
-            const maxSize = 5 * 1024 * 1024; // 5MB
-            if (manualFormData.uploadedImage.size > maxSize) {
-                errors.uploadedImage = 'Image size must be less than 5MB';
-            }
+            const imageError = validateImageFile(manualFormData.uploadedImage);
+            if (imageError) errors.uploadedImage = imageError;
         }
 
         // Validate start time is in the future
@@ -420,8 +446,7 @@ export default function CreateEventPage() {
                         className="space-y-6"
                     >
                         {/* Cover Images Selection */}
-                        {generatedEvent.coverImages && generatedEvent.coverImages.length > 0 && (
-                            <Card variant="glass">
+                        <Card variant="glass">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
                                         <ImageIcon className="w-6 h-6 text-primary" />
@@ -430,7 +455,9 @@ export default function CreateEventPage() {
                                     <CardDescription>
                                         {generatedEvent.aiGeneratedBanner
                                             ? 'AI-generated banner available, plus curated Unsplash images'
-                                            : 'Select from AI-curated images or upload your own'}
+                                            : generatedEvent.coverImages.length > 0
+                                                ? 'Select from AI-curated images or upload your own'
+                                                : 'No matching stock photos found. Upload your own cover image.'}
                                     </CardDescription>
                                 </CardHeader>
                                 <CardContent>
@@ -440,8 +467,8 @@ export default function CreateEventPage() {
                                             <button
                                                 key="ai-banner"
                                                 type="button"
-                                                onClick={() => setSelectedImageIndex(-1)}
-                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === -1
+                                                onClick={() => setSelectedImageIndex(AI_BANNER)}
+                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === AI_BANNER
                                                     ? 'border-primary ring-2 ring-primary/50'
                                                     : 'border-white/10 hover:border-white/30'
                                                     }`}
@@ -451,7 +478,7 @@ export default function CreateEventPage() {
                                                     alt="AI Generated Banner"
                                                     className="w-full h-full object-cover"
                                                 />
-                                                {selectedImageIndex === -1 && (
+                                                {selectedImageIndex === AI_BANNER && (
                                                     <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
                                                         <div className="bg-primary rounded-full p-2">
                                                             <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -499,10 +526,44 @@ export default function CreateEventPage() {
                                                 </div>
                                             </button>
                                         ))}
+                                        {/* Upload your own */}
+                                        <label
+                                            htmlFor="ai-image-upload"
+                                            className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-all flex items-center justify-center ${selectedImageIndex === UPLOADED_IMAGE
+                                                ? 'border-primary ring-2 ring-primary/50'
+                                                : 'border-white/20 hover:border-white/40'
+                                                }`}
+                                        >
+                                            <input
+                                                id="ai-image-upload"
+                                                type="file"
+                                                accept="image/jpeg,image/png,image/webp"
+                                                className="hidden"
+                                                onChange={(e) => {
+                                                    const file = e.target.files?.[0];
+                                                    if (!file) return;
+                                                    const imageError = validateImageFile(file);
+                                                    if (imageError) {
+                                                        setError(imageError);
+                                                        return;
+                                                    }
+                                                    setError(null);
+                                                    setAiUploadedImage({ file, preview: URL.createObjectURL(file) });
+                                                    setSelectedImageIndex(UPLOADED_IMAGE);
+                                                }}
+                                            />
+                                            {aiUploadedImage ? (
+                                                <img src={aiUploadedImage.preview} alt="Uploaded cover" className="w-full h-full object-cover" />
+                                            ) : (
+                                                <div className="text-center text-text-secondary">
+                                                    <Upload className="w-6 h-6 mx-auto mb-1" />
+                                                    <span className="text-xs">Upload your own</span>
+                                                </div>
+                                            )}
+                                        </label>
                                     </div>
                                 </CardContent>
-                            </Card>
-                        )}
+                        </Card>
 
                         {/* Event Details Form */}
                         <form id="event-form">
@@ -540,16 +601,7 @@ export default function CreateEventPage() {
                                     {/* Categories */}
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block">Categories</label>
-                                        <div className="flex flex-wrap gap-2">
-                                            {generatedEvent.categories.map((category: string, index: number) => (
-                                                <span
-                                                    key={index}
-                                                    className="px-3 py-1 rounded-full glass text-sm"
-                                                >
-                                                    {category}
-                                                </span>
-                                            ))}
-                                        </div>
+                                        <CategoryPicker value={aiCategories} onChange={setAiCategories} />
                                     </div>
 
                                     {/* Quick Form */}
@@ -557,13 +609,27 @@ export default function CreateEventPage() {
                                         <div>
                                             <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                                 <MapPin className="w-4 h-4" />
-                                                Location
+                                                City
                                             </label>
                                             <input
                                                 type="text"
                                                 name="city"
-                                                placeholder="City, Country"
-                                                defaultValue={`${generatedEvent.suggestedLocation.city}, ${generatedEvent.suggestedLocation.country}`}
+                                                placeholder="Hyderabad"
+                                                defaultValue={generatedEvent.suggestedLocation.city}
+                                                required
+                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
+                                                <Globe className="w-4 h-4" />
+                                                Country
+                                            </label>
+                                            <input
+                                                type="text"
+                                                name="country"
+                                                placeholder="India"
+                                                defaultValue={generatedEvent.suggestedLocation.country}
                                                 required
                                                 className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
                                             />
@@ -595,8 +661,8 @@ export default function CreateEventPage() {
                                         </div>
                                         <div>
                                             <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
-                                                <DollarSign className="w-4 h-4" />
-                                                Ticket Price (USD)
+                                                <IndianRupee className="w-4 h-4" />
+                                                Ticket Price (₹)
                                             </label>
                                             <input
                                                 type="number"
@@ -708,25 +774,11 @@ export default function CreateEventPage() {
                                         <label className="text-sm font-medium text-text-secondary mb-2 block">
                                             Categories *
                                         </label>
-                                        <input
-                                            type="text"
-                                            required
-                                            placeholder="Technology, Networking, Conference (comma-separated)"
-                                            onChange={(e) => {
-                                                const categories = e.target.value.split(',').map(c => c.trim()).filter(Boolean);
-                                                setManualFormData({ ...manualFormData, categories });
-                                            }}
-                                            className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white"
+                                        <CategoryPicker
+                                            value={manualFormData.categories}
+                                            onChange={(categories) => setManualFormData({ ...manualFormData, categories })}
+                                            error={validationErrors.categories}
                                         />
-                                        {manualFormData.categories.length > 0 && (
-                                            <div className="flex flex-wrap gap-2 mt-2">
-                                                {manualFormData.categories.map((cat, i) => (
-                                                    <span key={i} className="px-3 py-1 rounded-full glass text-sm">
-                                                        {cat}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        )}
                                     </div>
 
                                     {/* Location & Date Row */}
@@ -816,8 +868,8 @@ export default function CreateEventPage() {
                                     {/* Ticket Price */}
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
-                                            <DollarSign className="w-4 h-4" />
-                                            Ticket Price (USD)
+                                            <IndianRupee className="w-4 h-4" />
+                                            Ticket Price (₹)
                                         </label>
                                         <input
                                             type="number"

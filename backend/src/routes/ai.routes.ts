@@ -1,17 +1,16 @@
 import { Router } from 'express';
-import { generateEvent, generateBanner } from '../controllers/ai.controller';
+import { generateEvent } from '../controllers/ai.controller';
+import { authenticateUser } from '../middleware/auth.middleware';
+import { rateLimit } from '../middleware/rateLimit.middleware';
 
 const router = Router();
 
 /**
- * AI Routes
- * /api/ai/*
+ * AI Routes — /api/ai/*
+ * Require login and are rate limited, since every call spends API quota.
  */
 
-// POST /api/ai/generate-event - Generate event from prompt (no auth required for demo)
-router.post('/generate-event', generateEvent);
-
-// POST /api/ai/generate-banner - Generate event banner image
-router.post('/generate-banner', generateBanner);
+// POST /api/ai/generate-event - Generate event details from a prompt
+router.post('/generate-event', authenticateUser, rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), generateEvent);
 
 export default router;

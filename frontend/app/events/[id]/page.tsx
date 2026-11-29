@@ -25,6 +25,7 @@ import { getEventById, registerForEvent, cancelRegistration, getRegistrationStat
 import type { Event } from '@/types/event';
 import { useAuth } from '@/lib/auth-context';
 import AttendeesModal from '@/components/AttendeesModal';
+import { getCategoryLabel } from '@/lib/categories';
 
 export default function EventDetailPage() {
     const params = useParams();
@@ -118,7 +119,7 @@ export default function EventDetailPage() {
 
     const handleRegister = async () => {
         if (!user) {
-            router.push('/auth/signin');
+            router.push('/login');
             return;
         }
 
@@ -266,7 +267,7 @@ export default function EventDetailPage() {
                                                 key={category}
                                                 className="px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm text-white"
                                             >
-                                                {category.replace('-', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                                                {getCategoryLabel(category)}
                                             </span>
                                         ))}
                                     </div>
@@ -315,7 +316,6 @@ export default function EventDetailPage() {
                                             </div>
                                             <div>
                                                 <p className="font-semibold">{event.creator.name || 'Event Organizer'}</p>
-                                                <p className="text-sm text-text-secondary">{event.creator.email}</p>
                                             </div>
                                         </div>
                                     </CardContent>
