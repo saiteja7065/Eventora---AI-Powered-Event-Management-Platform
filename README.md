@@ -78,8 +78,9 @@ The backend needs `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `DATABASE_URL`, `DIREC
 ### 3. Database
 ```bash
 npm run prisma:generate --workspace=backend
-npm run prisma:migrate --workspace=backend
+npm run db:push --workspace=backend   # create tables + enable Row Level Security
 ```
+`db:push` also runs [`prisma/rls.sql`](backend/prisma/rls.sql), which turns on Row Level Security so the public Supabase REST API can't read or write app tables. The backend connects as the `postgres` role and isn't affected by RLS.
 See [DATABASE_SETUP.md](DATABASE_SETUP.md) for creating the Supabase project and [AUTH_SETUP.md](AUTH_SETUP.md) for OAuth providers.
 
 ### 4. Run

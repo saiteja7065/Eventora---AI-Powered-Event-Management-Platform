@@ -10,7 +10,9 @@
         "prisma:generate": "prisma generate",
         "prisma:migrate": "prisma migrate dev",
         "prisma:studio": "prisma studio",
-        "db:normalize-categories": "tsx src/scripts/normalize-categories.ts"
+        "db:normalize-categories": "tsx src/scripts/normalize-categories.ts",
+        "db:push": "prisma db push && npm run db:rls",
+        "db:rls": "prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma"
     },
     "dependencies": {
         "@eventora/shared": "*",
