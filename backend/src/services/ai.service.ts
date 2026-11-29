@@ -5,7 +5,7 @@ import { env } from '../config/env';
 
 /**
  * AI event generation using Groq (OpenAI-compatible, very low latency).
- * Model is configurable with GROQ_MODEL; defaults to llama-3.3-70b-versatile.
+ * Model is configurable with GROQ_MODEL; defaults to openai/gpt-oss-120b.
  */
 
 export interface GeneratedEvent {
@@ -115,7 +115,9 @@ export async function generateEventFromPrompt(userPrompt: string): Promise<Gener
             ],
             response_format: { type: 'json_object' },
             temperature: 0.7,
-            max_tokens: 1200,
+            // gpt-oss models reason before answering; keep it short for speed
+            ...(env.groqModel.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' as const } : {}),
+            max_tokens: 2500,
         });
         content = completion.choices[0]?.message?.content;
     } catch (error) {

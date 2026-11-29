@@ -28,7 +28,7 @@
 - **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui, Framer Motion
 - **Backend:** Node.js, Express, Prisma, Zod (run with `tsx`)
 - **Database & Auth:** Supabase (PostgreSQL + Supabase Auth: email/password, GitHub, Google)
-- **AI & APIs:** Groq (`llama-3.3-70b-versatile`), HuggingFace SDXL, Unsplash, Resend
+- **AI & APIs:** Groq (`openai/gpt-oss-120b`), HuggingFace SDXL, Unsplash, Resend
 
 ## 📦 Project Structure
 

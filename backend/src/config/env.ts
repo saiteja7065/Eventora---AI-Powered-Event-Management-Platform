@@ -31,7 +31,7 @@ export const env = {
     supabaseServiceKey: required('SUPABASE_SERVICE_KEY'),
 
     groqApiKey: process.env.GROQ_API_KEY,
-    groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
     huggingfaceApiKey: process.env.HUGGINGFACE_API_KEY,
     unsplashAccessKey: process.env.UNSPLASH_ACCESS_KEY,
 
