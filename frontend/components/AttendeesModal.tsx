@@ -90,7 +90,7 @@ export default function AttendeesModal({
                     />
 
                     {/* Modal */}
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
                         <motion.div
                             initial={{ opacity: 0, scale: 0.95, y: 20 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -99,10 +99,10 @@ export default function AttendeesModal({
                         >
                             <Card variant="glass" className="flex flex-col h-full">
                                 {/* Header */}
-                                <div className="p-6 border-b border-white/10">
+                                <div className="p-4 sm:p-6 border-b border-white/10">
                                     <div className="flex items-center justify-between mb-4">
                                         <div>
-                                            <h2 className="text-2xl font-bold flex items-center gap-2">
+                                            <h2 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
                                                 <User className="w-6 h-6 text-primary" />
                                                 Event Attendees
                                             </h2>
@@ -132,8 +132,8 @@ export default function AttendeesModal({
                                 </div>
 
                                 {/* Search & Export */}
-                                <div className="p-6 border-b border-white/10 space-y-4">
-                                    <div className="flex gap-3">
+                                <div className="p-4 sm:p-6 border-b border-white/10 space-y-4">
+                                    <div className="flex flex-col sm:flex-row gap-3">
                                         {/* Search */}
                                         <div className="relative flex-1">
                                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
@@ -151,7 +151,7 @@ export default function AttendeesModal({
                                             variant="ghost"
                                             onClick={handleExportCSV}
                                             disabled={attendees.length === 0}
-                                            className="shrink-0"
+                                            className="shrink-0 w-full sm:w-auto"
                                         >
                                             <Download className="w-4 h-4 mr-2" />
                                             Export CSV
@@ -160,7 +160,7 @@ export default function AttendeesModal({
                                 </div>
 
                                 {/* Attendees List */}
-                                <div className="flex-1 overflow-y-auto p-6">
+                                <div className="flex-1 overflow-y-auto p-4 sm:p-6">
                                     {loading ? (
                                         <div className="flex items-center justify-center py-12">
                                             <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -235,7 +235,7 @@ export default function AttendeesModal({
                                 </div>
 
                                 {/* Footer */}
-                                <div className="p-6 border-t border-white/10">
+                                <div className="p-4 sm:p-6 border-t border-white/10">
                                     <Button
                                         variant="ghost"
                                         onClick={onClose}

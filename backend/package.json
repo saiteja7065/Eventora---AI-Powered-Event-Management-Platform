@@ -15,6 +15,7 @@
         "@google/generative-ai": "^0.24.1",
         "@huggingface/inference": "^4.13.5",
         "@prisma/client": "^6.1.0",
+        "@react-email/components": "^1.0.4",
         "@supabase/supabase-js": "^2.90.1",
         "@types/multer": "^2.0.0",
         "axios": "^1.13.2",
@@ -25,6 +26,7 @@
         "groq-sdk": "^0.37.0",
         "multer": "^2.0.2",
         "qrcode": "^1.5.4",
+        "resend": "^6.7.0",
         "zod": "^3.24.1"
     },
     "devDependencies": {

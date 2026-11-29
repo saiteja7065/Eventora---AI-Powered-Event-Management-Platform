@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
+import { sendRegistrationConfirmation, sendOrganizerNotification, sendCancellationConfirmation } from '../services/email.service';
 
 const prisma = new PrismaClient();
 
@@ -105,6 +106,36 @@ export async function registerForEvent(req: Request, res: Response) {
 
         console.log(`✅ User ${userId} registered for event ${eventId}`);
 
+        // Send emails asynchronously (don't block the response)
+        // Get user and organizer details for emails
+        Promise.all([
+            prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+            prisma.event.findUnique({
+                where: { id: eventId },
+                include: {
+                    creator: { select: { name: true, email: true } },
+                    _count: { select: { registrations: { where: { status: 'CONFIRMED' } } } }
+                }
+            })
+        ]).then(([user, fullEvent]) => {
+            if (user && fullEvent) {
+                // Send confirmation email to attendee
+                sendRegistrationConfirmation(
+                    { name: user.name || 'Event Attendee', email: user.email },
+                    fullEvent,
+                    { name: fullEvent.creator.name || 'Event Organizer', email: fullEvent.creator.email }
+                ).catch(err => console.error('Email error:', err));
+
+                // Send notification to organizer
+                sendOrganizerNotification(
+                    { name: fullEvent.creator.name || 'Event Organizer', email: fullEvent.creator.email },
+                    { name: user.name || 'Event Attendee', email: user.email },
+                    fullEvent,
+                    fullEvent._count.registrations
+                ).catch(err => console.error('Email error:', err));
+            }
+        }).catch(err => console.error('Failed to send emails:', err));
+
         res.status(201).json({
             success: true,
             data: registration,
@@ -160,6 +191,19 @@ export async function cancelRegistration(req: Request, res: Response) {
         });
 
         console.log(`✅ User ${userId} cancelled registration for event ${eventId}`);
+
+        // Send cancellation confirmation email asynchronously
+        Promise.all([
+            prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+            prisma.event.findUnique({ where: { id: eventId } })
+        ]).then(([user, event]) => {
+            if (user && event) {
+                sendCancellationConfirmation(
+                    { name: user.name || 'Event Attendee', email: user.email },
+                    event
+                ).catch(err => console.error('Email error:', err));
+            }
+        }).catch(err => console.error('Failed to send cancellation email:', err));
 
         res.status(200).json({
             success: true,
