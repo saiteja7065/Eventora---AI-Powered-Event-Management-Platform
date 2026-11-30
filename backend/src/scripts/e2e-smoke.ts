@@ -264,6 +264,18 @@ async function main() {
         const attendeeList = await call('GET', `/api/events/${freeEventId}/attendees`, organizer);
         check('Attendee list shows check-in', attendeeList.body?.data?.[0]?.ticket?.status === 'USED');
 
+        // Cancel before the event, then come back: the old code dies, a new one works
+        const paidBefore = (await call('GET', `/api/events/${paidEventId}/registration-status`, attendee)).body?.data?.ticket;
+        const oldCode = decodeQr(paidBefore?.qrImage);
+        await call('DELETE', `/api/events/${paidEventId}/register`, attendee);
+        const cancelledCode = await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: oldCode ?? '' });
+        check('Cancelled ticket is refused at the door', cancelledCode.body?.result === 'cancelled', cancelledCode.body);
+        const backAgain = await call('POST', `/api/events/${paidEventId}/register`, attendee);
+        const freshTicket = backAgain.body?.data?.ticket;
+        check('Re-registering gives a fresh, usable ticket', backAgain.status === 200 && freshTicket?.status === 'ACTIVE' && freshTicket?.ticketNumber === paidBefore?.ticketNumber && decodeQr(freshTicket?.qrImage) !== oldCode, freshTicket?.status);
+        const oldCodeAgain = await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: oldCode ?? '' });
+        check('The old QR code no longer works', oldCodeAgain.body?.result === 'not_found', oldCodeAgain.body);
+
         // Decode the paid event's real QR image (as the camera scanner would) and check in with it
         const paidStatus = await call('GET', `/api/events/${paidEventId}/registration-status`, attendee);
         const scanned = decodeQr(paidStatus.body?.data?.ticket?.qrImage);
@@ -280,14 +292,49 @@ async function main() {
         check('Count back to 0 after cancel', status3.body?.data?.confirmedCount === 0 && status3.body?.data?.isRegistered === false, status3.body);
         const rereg = await call('POST', `/api/events/${freeEventId}/register`, attendee);
         check('Re-register after cancel', rereg.status === 200 || rereg.status === 201, rereg.body);
-        check('Re-registering gives a fresh, usable ticket', rereg.body?.data?.ticket?.status === 'ACTIVE' && Boolean(rereg.body?.data?.ticket?.qrImage), rereg.body?.data?.ticket?.status);
+        check('Re-registering after attending keeps the check-in (no second entry)', rereg.body?.data?.ticket?.status === 'USED' && rereg.body?.data?.ticket?.qrImage === null, rereg.body?.data?.ticket?.status);
 
-        // An unused ticket stops working once the registration is cancelled
         await call('DELETE', `/api/events/${freeEventId}/register`, attendee);
         const cancelledScan = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo });
-        check('Cancelled ticket is refused at the door', cancelledScan.body?.result === 'cancelled', cancelledScan.body);
+        check('Attendance survives cancelling again', cancelledScan.body?.result === 'already_checked_in', cancelledScan.body);
         const myAfterCancel = await call('GET', '/api/events/my-registrations', attendee);
         check('Cancelled ticket leaves My tickets', !myAfterCancel.body?.data?.some((r: any) => r.event?.id === freeEventId));
+
+        console.log('\nAnalytics');
+        // Page views: anonymous and attendee visits count; the organizer's own visits don't
+        check('Anonymous view recorded (204)', (await call('POST', `/api/events/${paidEventId}/view`)).status === 204);
+        await call('POST', `/api/events/${paidEventId}/view`, attendee);
+        await call('POST', `/api/events/${paidEventId}/view`, organizer);
+        const paidStats = await call('GET', `/api/events/${paidEventId}/analytics?tz=Asia/Kolkata`, organizer);
+        const pa = paidStats.body?.data;
+        check('Attendee cannot see event analytics (403)', (await call('GET', `/api/events/${paidEventId}/analytics`, attendee)).status === 403);
+        check('Views counted, organizer’s own visit excluded', pa?.totals?.views === 2, pa?.totals);
+        check('Event totals: 1 registered, 1 checked in', pa?.totals?.registered === 1 && pa?.totals?.checkedIn === 1 && pa?.totals?.cancelled === 0, pa?.totals);
+        check('Ticket value = paid ticket price', pa?.totals?.ticketValue === 499, pa?.totals?.ticketValue);
+        check('Running total ends at today’s count', pa?.daily?.at(-1)?.total === 1 && pa?.daily?.reduce((s: number, d: any) => s + d.views, 0) === 2, pa?.daily?.at(-1));
+        check('Arrivals add up to check-ins', pa?.arrivals?.reduce((s: number, a: any) => s + a.count, 0) === 1 && pa?.bucketMinutes === 15, pa?.arrivals);
+        check('Uses the requested time zone', pa?.timeZone === 'Asia/Kolkata');
+
+        const freeStats = (await call('GET', `/api/events/${freeEventId}/analytics`, organizer)).body?.data;
+        check('Cancellations counted, attendance kept', freeStats?.totals?.registered === 0 && freeStats?.totals?.cancelled === 1 && freeStats?.totals?.checkedIn === 1, freeStats?.totals);
+        check('Running total drops after cancelling', freeStats?.daily?.at(-1)?.total === 0 && freeStats?.daily?.some((d: any) => d.cancellations > 0), freeStats?.daily?.at(-1));
+        check('Unknown time zone falls back to UTC', freeStats?.timeZone === 'UTC');
+
+        // Drafts don't collect views
+        await call('PATCH', `/api/events/${freeEventId}`, organizer, { status: 'DRAFT' });
+        await call('POST', `/api/events/${freeEventId}/view`);
+        check('Draft views not counted', (await call('GET', `/api/events/${freeEventId}/analytics`, organizer)).body?.data?.totals?.views === 0);
+        await call('PATCH', `/api/events/${freeEventId}`, organizer, { status: 'PUBLISHED' });
+
+        const overview = await call('GET', '/api/events/analytics?days=7&tz=Asia/Kolkata', organizer);
+        const ov = overview.body?.data;
+        check('Overview: 7 daily points ending today', overview.status === 200 && ov?.daily?.length === 7 && ov?.period?.to === ov?.daily?.at(-1)?.date, ov?.period);
+        check('Overview counts this run’s activity', ov?.current?.views >= 2 && ov?.current?.registrations >= 2 && ov?.current?.cancellations >= 1, ov?.current);
+        check('Overview lists categories', ov?.categories?.some((c: any) => c.category === 'music'), ov?.categories);
+        check('Overview: only 7, 30 or 90 days (400)', (await call('GET', '/api/events/analytics?days=5', organizer)).status === 400);
+        check('Overview requires login (401)', (await call('GET', '/api/events/analytics')).status === 401);
+        const myEventsViews = await call('GET', '/api/events/my-events', organizer);
+        check('My events shows real view counts', myEventsViews.body?.data?.find((e: any) => e.id === paidEventId)?.stats?.views === 2);
 
         console.log('\nDeletion');
         check('Attendee cannot delete (403)', (await call('DELETE', `/api/events/${freeEventId}`, attendee)).status === 403);

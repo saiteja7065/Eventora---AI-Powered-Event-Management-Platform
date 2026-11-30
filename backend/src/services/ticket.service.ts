@@ -65,6 +65,13 @@ export async function issueTicket(
         orderBy: { createdAt: 'desc' },
     });
 
+    // Someone who already checked in keeps that ticket: re-registering after cancelling must
+    // not erase their attendance or hand them a second code to get in with.
+    if (existing && (existing.status === 'USED' || existing.status === 'ACTIVE')) {
+        return existing;
+    }
+
+    // A cancelled ticket comes back with a new QR code, so the old code stays dead
     if (existing) {
         return tx.ticket.update({
             where: { id: existing.id },
