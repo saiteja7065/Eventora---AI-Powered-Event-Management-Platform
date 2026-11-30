@@ -10,14 +10,9 @@ import { useAuth } from '@/lib/auth-context';
 import { getEventById, updateEvent } from '@/lib/api-client';
 import Link from 'next/link';
 import CategoryPicker from '@/components/CategoryPicker';
+import { toLocalInputValue } from '@/lib/utils';
 import { normalizeCategories } from '@eventora/shared';
 
-/** Format a date for <input type="datetime-local"> in the user's local timezone. */
-function toLocalInputValue(value: string | Date): string {
-    const date = new Date(value);
-    const offsetMs = date.getTimezoneOffset() * 60 * 1000;
-    return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
-}
 
 export default function EditEventPage() {
     const { user } = useAuth();

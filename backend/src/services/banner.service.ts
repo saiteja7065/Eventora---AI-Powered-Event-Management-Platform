@@ -13,6 +13,10 @@ export interface GeneratedBanner {
 }
 
 const CACHE_TTL_MS = 60 * 60 * 1000;
+
+// Set when HuggingFace reports the account can't run inference (no credits / bad key),
+// so later requests don't wait several seconds for a guaranteed failure.
+let disabledReason: string | null = null;
 const cache = new Map<string, { data: GeneratedBanner; timestamp: number }>();
 
 export async function generateEventBanner(
@@ -20,7 +24,7 @@ export async function generateEventBanner(
     description: string,
     keywords: string[]
 ): Promise<GeneratedBanner | null> {
-    if (!env.huggingfaceApiKey) {
+    if (!env.huggingfaceApiKey || disabledReason) {
         return null;
     }
 
@@ -64,7 +68,13 @@ export async function generateEventBanner(
         cache.set(cacheKey, { data: result, timestamp: Date.now() });
         return result;
     } catch (error: any) {
-        console.error('⚠️ HuggingFace banner generation failed:', error?.message ?? error);
+        const message: string = error?.message ?? String(error);
+        if (/credits|subscribe to PRO|unauthorized|invalid.*token|401|402/i.test(message)) {
+            disabledReason = message;
+            console.warn('⚠️ HuggingFace banners disabled until restart:', message);
+        } else {
+            console.error('⚠️ HuggingFace banner generation failed:', message);
+        }
         return null;
     }
 }

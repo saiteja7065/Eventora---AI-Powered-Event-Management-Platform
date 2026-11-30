@@ -1,0 +1,247 @@
+/**
+ * End-to-end API smoke test against a running backend.
+ *
+ * Needs:  backend running (npm run dev), and test accounts in eventora/.env.test.local:
+ *   TEST_ORGANIZER_EMAIL / TEST_ORGANIZER_PASSWORD / TEST_ATTENDEE_EMAIL / TEST_ATTENDEE_PASSWORD
+ * Run:    npm run test:e2e --workspace=backend
+ *
+ * Creates events/registrations as the test users and deletes the events it created at the end.
+ */
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createClient } from '@supabase/supabase-js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../../.env.test.local') });
+
+const API = process.env.E2E_API_URL || `http://localhost:${process.env.PORT || 5000}`;
+const anonKey = process.env.SUPABASE_ANON_KEY!;
+const supabase = createClient(process.env.SUPABASE_URL!, anonKey, { auth: { persistSession: false } });
+
+let passed = 0;
+const failures: string[] = [];
+function check(name: string, condition: unknown, detail?: unknown) {
+    if (condition) {
+        passed++;
+        console.log(`  ✅ ${name}`);
+    } else {
+        failures.push(name);
+        console.log(`  ❌ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`);
+    }
+}
+
+async function login(email: string, password: string) {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.session) throw new Error(`Login failed for ${email}: ${error?.message}`);
+    return data.session.access_token;
+}
+
+async function call(method: string, url: string, token?: string, body?: unknown) {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    let payload: FormData | string | undefined;
+    if (body instanceof FormData) payload = body;
+    else if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(body);
+    }
+    const res = await fetch(`${API}${url}`, { method, headers, body: payload });
+    const json: any = await res.json().catch(() => null);
+    return { status: res.status, body: json };
+}
+
+const inDays = (days: number, hour = 10) => {
+    const d = new Date(Date.now() + days * 86400000);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d.toISOString();
+};
+
+async function main() {
+    const createdEventIds: string[] = [];
+
+    console.log(`\nEventora E2E smoke test → ${API}\n`);
+    const organizer = await login(process.env.TEST_ORGANIZER_EMAIL!, process.env.TEST_ORGANIZER_PASSWORD!);
+    const attendee = await login(process.env.TEST_ATTENDEE_EMAIL!, process.env.TEST_ATTENDEE_PASSWORD!);
+    console.log('Logged in as organizer and attendee\n');
+
+    try {
+        console.log('Auth & health');
+        check('GET /health', (await call('GET', '/health')).status === 200);
+        check('AI generation requires login (401)', (await call('POST', '/api/ai/generate-event', undefined, { prompt: 'A long enough prompt' })).status === 401);
+        check('Invalid token rejected (401)', (await call('GET', '/api/events/my-events', 'not-a-token')).status === 401);
+
+        console.log('\nOnboarding preferences (attendee)');
+        const badPrefs = await call('POST', '/api/user/preferences', attendee, { interests: [] });
+        check('Empty interests rejected (400)', badPrefs.status === 400, badPrefs.body);
+        const prefs = await call('POST', '/api/user/preferences', attendee, {
+            interests: ['technology', 'music'],
+            location: { city: 'Hyderabad', country: 'India' },
+            notificationSettings: { email: true, eventReminders: true, weeklyDigest: false },
+        });
+        check('Save preferences', prefs.status === 200 && prefs.body?.data?.interests?.length === 2, prefs.body);
+        const getPrefs = await call('GET', '/api/user/preferences', attendee);
+        check('Read preferences back', getPrefs.body?.data?.location?.city === 'Hyderabad', getPrefs.body);
+
+        console.log('\nAI generation (organizer)');
+        const shortPrompt = await call('POST', '/api/ai/generate-event', organizer, { prompt: 'short' });
+        check('Too-short prompt rejected (400)', shortPrompt.status === 400, shortPrompt.body);
+        const started = Date.now();
+        const ai = await call('POST', '/api/ai/generate-event', organizer, { prompt: 'Weekend tech meetup in Hyderabad about building AI agents' });
+        const aiMs = Date.now() - started;
+        const gen = ai.body?.data;
+        check(`Generate event (${aiMs} ms)`, ai.status === 200 && gen?.title && gen?.description, ai.body);
+        check('AI categories use canonical ids', Array.isArray(gen?.categories) && gen.categories.length > 0 && gen.categories.every((c: string) => /^[a-z-]+$/.test(c)), gen?.categories);
+        check('AI suggested date is in the future', gen && new Date(gen.suggestedDate) > new Date(), gen?.suggestedDate);
+        check('coverImages is a list', Array.isArray(gen?.coverImages), gen?.coverImages);
+        if (!gen?.coverImages?.length && !gen?.aiGeneratedBanner) {
+            // Optional integrations: the UI falls back to manual upload, so this is a config warning, not a failure
+            console.log('  ⚠️  No cover images (check UNSPLASH_ACCESS_KEY / HuggingFace credits) — UI will offer upload');
+        } else {
+            console.log(`  ℹ️  ${gen.coverImages.length} Unsplash image(s)${gen.aiGeneratedBanner ? ' + AI banner' : ''}`);
+        }
+
+        console.log('\nCreate events (organizer)');
+        const cover = gen?.coverImages?.[0]
+            ? { url: gen.coverImages[0].url, alt: gen.coverImages[0].alt, photographer: gen.coverImages[0].photographer, source: 'unsplash' }
+            : { url: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87', alt: 'Event', source: 'unsplash' };
+        const aiEvent = await call('POST', '/api/events', organizer, {
+            title: gen?.title ?? 'AI Meetup',
+            description: gen?.description ?? 'A meetup generated for the end-to-end test.',
+            categories: ['Technology', 'networking'], // label + id: both must normalize
+            coverImage: cover,
+            locationType: 'physical',
+            city: 'Hyderabad',
+            country: 'India',
+            startTime: inDays(10),
+            endTime: inDays(10, 14),
+            capacity: 50,
+            ticketPrice: 0,
+        });
+        check('Create AI-assisted event (201)', aiEvent.status === 201, aiEvent.body);
+        check('Categories normalized to ids', JSON.stringify(aiEvent.body?.data?.categories) === '["technology","networking"]', aiEvent.body?.data?.categories);
+        const freeEventId = aiEvent.body?.data?.id;
+        if (freeEventId) createdEventIds.push(freeEventId);
+
+        // 1x1 PNG upload for the manual event
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+        const form = new FormData();
+        form.append('image', new Blob([png], { type: 'image/png' }), 'cover.png');
+        const upload = await call('POST', '/api/events/upload-image', organizer, form);
+        check('Upload cover image', upload.status === 200 && upload.body?.data?.url?.startsWith('/uploads/events/'), upload.body);
+        const badForm = new FormData();
+        badForm.append('image', new Blob(['not an image'], { type: 'text/plain' }), 'x.txt');
+        const badUpload = await call('POST', '/api/events/upload-image', organizer, badForm);
+        check('Non-image upload rejected (400)', badUpload.status === 400, badUpload.body);
+
+        const manual = await call('POST', '/api/events', organizer, {
+            title: 'Indie Music Night',
+            description: 'An evening of live indie bands and good vibes.',
+            categories: ['music'],
+            coverImage: { url: `${API}${upload.body?.data?.url}`, alt: 'Indie Music Night', source: 'upload' },
+            locationType: 'physical',
+            city: 'Bangalore',
+            country: 'India',
+            startTime: inDays(20, 13),
+            endTime: inDays(20, 17),
+            capacity: 1,
+            ticketPrice: 499,
+        });
+        check('Create manual paid event with capacity 1 (201)', manual.status === 201, manual.body);
+        const paidEventId = manual.body?.data?.id;
+        if (paidEventId) createdEventIds.push(paidEventId);
+
+        const invalid = await call('POST', '/api/events', organizer, { title: 'x' });
+        check('Invalid event rejected (400)', invalid.status === 400, invalid.body);
+        const backwards = await call('POST', '/api/events', organizer, { ...manual.body?.data, id: undefined, creatorId: undefined, status: undefined, createdAt: undefined, updatedAt: undefined, timezone: undefined, endTime: inDays(19) });
+        check('End before start rejected (400)', backwards.status === 400, backwards.body);
+
+        console.log('\nDiscovery (public)');
+        const list = await call('GET', '/api/events?limit=50');
+        const listed = list.body?.data?.events ?? [];
+        check('Public list includes both events', [freeEventId, paidEventId].every((id) => listed.some((e: any) => e.id === id)), listed.map((e: any) => e.id));
+        check('No organizer emails in public list', !JSON.stringify(list.body).includes('@eventora.test'));
+        const tech = await call('GET', '/api/events?categories=technology');
+        check('Category filter: technology', tech.body?.data?.events?.some((e: any) => e.id === freeEventId) && !tech.body?.data?.events?.some((e: any) => e.id === paidEventId));
+        const city = await call('GET', '/api/events?city=bangalore');
+        check('City filter (case-insensitive)', city.body?.data?.events?.some((e: any) => e.id === paidEventId) && city.body.data.events.every((e: any) => /bangalore/i.test(e.city)), city.body?.data?.events?.map((e: any) => e.city));
+        const free = await call('GET', '/api/events?maxPrice=0');
+        check('Free filter', free.body?.data?.events?.every((e: any) => e.ticketPrice === 0));
+        const priceDesc = await call('GET', '/api/events?sortBy=price&sortOrder=desc');
+        check('Sort by price desc', priceDesc.body?.data?.events?.[0]?.id === paidEventId);
+        const dateRange = await call('GET', `/api/events?startDate=${inDays(15, 0)}&endDate=${inDays(25, 0)}`);
+        const inRange = (dateRange.body?.data?.events ?? []).map((e: any) => e.id);
+        check('Date range filter', inRange.includes(paidEventId) && !inRange.includes(freeEventId), inRange);
+        const search = await call('GET', '/api/events?search=indie');
+        check('Text search', search.body?.data?.events?.some((e: any) => e.id === paidEventId));
+        const detail = await call('GET', `/api/events/${paidEventId}`);
+        check('Event detail is public', detail.status === 200 && detail.body?.data?.title === 'Indie Music Night');
+        check('Event detail hides organizer email', detail.body?.data?.creator && !('email' in detail.body.data.creator));
+
+        console.log('\nEditing & permissions');
+        check('Attendee cannot edit (403)', (await call('PATCH', `/api/events/${paidEventId}`, attendee, { title: 'Hacked title' })).status === 403);
+        const hijack = await call('PATCH', `/api/events/${paidEventId}`, organizer, { creatorId: 'someone-else' });
+        check('creatorId cannot be changed (400)', hijack.status === 400, hijack.body);
+        const rename = await call('PATCH', `/api/events/${paidEventId}`, organizer, { title: 'Indie Music Night 2026' });
+        check('Organizer can edit', rename.status === 200 && rename.body?.data?.title === 'Indie Music Night 2026', rename.body);
+        await call('PATCH', `/api/events/${paidEventId}`, organizer, { status: 'DRAFT' });
+        check('Draft hidden from public (404)', (await call('GET', `/api/events/${paidEventId}`)).status === 404);
+        check('Draft visible to its organizer', (await call('GET', `/api/events/${paidEventId}`, organizer)).status === 200);
+        check('Draft not in public list', !(await call('GET', '/api/events?limit=50')).body?.data?.events?.some((e: any) => e.id === paidEventId));
+        await call('PATCH', `/api/events/${paidEventId}`, organizer, { status: 'PUBLISHED' });
+
+        console.log('\nRegistrations');
+        const ownReg = await call('POST', `/api/events/${freeEventId}/register`, organizer);
+        check('Organizer cannot register for own event (400)', ownReg.status === 400, ownReg.body);
+        const reg = await call('POST', `/api/events/${freeEventId}/register`, attendee);
+        check('Attendee registers (201)', reg.status === 201, reg.body);
+        check('Duplicate registration rejected (400)', (await call('POST', `/api/events/${freeEventId}/register`, attendee)).status === 400);
+        const status1 = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
+        check('Registration status: registered, 1/50', status1.body?.data?.isRegistered === true && status1.body?.data?.confirmedCount === 1, status1.body);
+        const regPaid = await call('POST', `/api/events/${paidEventId}/register`, attendee);
+        check('Register for capacity-1 event', regPaid.status === 201, regPaid.body);
+        const status2 = await call('GET', `/api/events/${paidEventId}/registration-status`);
+        check('Capacity-1 event now full', status2.body?.data?.isFull === true, status2.body);
+
+        const myRegs = await call('GET', '/api/events/my-registrations', attendee);
+        const myRegIds = (myRegs.body?.data ?? []).map((r: any) => r.event?.id);
+        check('My registrations lists both events', myRegIds.includes(freeEventId) && myRegIds.includes(paidEventId), myRegs.body?.data?.map((r: any) => r.event?.title));
+        const attendees = await call('GET', `/api/events/${freeEventId}/attendees`, organizer);
+        check('Organizer sees attendee list', attendees.body?.data?.length === 1 && attendees.body.data[0].user.email === process.env.TEST_ATTENDEE_EMAIL, attendees.body);
+        check('Attendee cannot view attendee list (403)', (await call('GET', `/api/events/${freeEventId}/attendees`, attendee)).status === 403);
+        const myEvents = await call('GET', '/api/events/my-events', organizer);
+        const statsFree = myEvents.body?.data?.find((e: any) => e.id === freeEventId)?.stats;
+        check('Dashboard RSVP count is real (1)', statsFree?.rsvps === 1, statsFree);
+
+        const cancel = await call('DELETE', `/api/events/${freeEventId}/register`, attendee);
+        check('Cancel registration', cancel.status === 200, cancel.body);
+        check('Cancelling twice → 404', (await call('DELETE', `/api/events/${freeEventId}/register`, attendee)).status === 404);
+        const status3 = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
+        check('Count back to 0 after cancel', status3.body?.data?.confirmedCount === 0 && status3.body?.data?.isRegistered === false, status3.body);
+        const rereg = await call('POST', `/api/events/${freeEventId}/register`, attendee);
+        check('Re-register after cancel', rereg.status === 200 || rereg.status === 201, rereg.body);
+
+        console.log('\nDeletion');
+        check('Attendee cannot delete (403)', (await call('DELETE', `/api/events/${freeEventId}`, attendee)).status === 403);
+    } finally {
+        for (const id of createdEventIds) {
+            await call('DELETE', `/api/events/${id}`, organizer);
+        }
+        if (createdEventIds.length) {
+            const gone = await call('GET', `/api/events/${createdEventIds[0]}`);
+            check('Organizer deletes events (cleanup)', gone.status === 404);
+        }
+    }
+
+    console.log(`\n${passed} passed, ${failures.length} failed`);
+    if (failures.length) {
+        console.log('Failed:\n - ' + failures.join('\n - '));
+        process.exitCode = 1;
+    }
+}
+
+main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+});

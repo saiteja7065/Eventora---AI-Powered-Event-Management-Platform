@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { getMyRegistrations, cancelRegistration } from '@/lib/api-client';
 import Link from 'next/link';
+import { formatTimeRange } from '@/lib/utils';
 import Image from 'next/image';
 
 export default function MyRegistrationsPage() {
@@ -215,7 +216,7 @@ export default function MyRegistrationsPage() {
                                                             <div className="flex items-center gap-2 text-sm text-text-secondary">
                                                                 <Clock className="w-4 h-4 text-primary flex-shrink-0" />
                                                                 <span>
-                                                                    {formatEventTime(event.startTime)} - {formatEventTime(event.endTime)}
+                                                                    {formatTimeRange(event.startTime, event.endTime)}
                                                                 </span>
                                                             </div>
 

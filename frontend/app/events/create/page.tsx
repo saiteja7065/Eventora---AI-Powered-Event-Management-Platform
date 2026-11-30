@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { generateEventFromPrompt, createEvent, uploadEventImage, type CreateEventRequest } from '@/lib/api-client';
 import Link from 'next/link';
 import CategoryPicker from '@/components/CategoryPicker';
+import { toLocalInputValue } from '@/lib/utils';
 
 // Cover image selection: values >= 0 are Unsplash image indexes
 const AI_BANNER = -1;
@@ -423,7 +424,7 @@ export default function CreateEventPage() {
                                     </Button>
 
                                     {/* Error Message */}
-                                    {error && (
+                                    {error && !generatedEvent && (
                                         <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
                                             <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
                                             <div className="flex-1">
@@ -642,6 +643,7 @@ export default function CreateEventPage() {
                                             <input
                                                 type="datetime-local"
                                                 name="startTime"
+                                                defaultValue={toLocalInputValue(generatedEvent.suggestedDate)}
                                                 required
                                                 className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
                                             />
@@ -675,6 +677,14 @@ export default function CreateEventPage() {
                                             />
                                         </div>
                                     </div>
+
+                                    {/* Error Message (shown next to the submit button) */}
+                                    {error && (
+                                        <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg" role="alert">
+                                            <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                            <p className="text-sm text-red-300">{error}</p>
+                                        </div>
+                                    )}
 
                                     {/* Action Buttons */}
                                     <div className="flex gap-3 pt-4">

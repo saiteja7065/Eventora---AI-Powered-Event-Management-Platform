@@ -73,7 +73,7 @@ function buildSystemPrompt(): string {
 Given a short idea from an organizer, produce complete event details as a JSON object with exactly these keys:
 {
   "title": string — catchy, professional, max 80 characters,
-  "description": string — engaging 2 short paragraphs (120-200 words) on what attendees will experience,
+  "description": ONE string (120-200 words) with 2 short paragraphs separated by "\\n\\n" — never repeat the "description" key,
   "categories": array of 1-3 ids chosen ONLY from: ${categoryList},
   "suggestedLocation": { "city": string, "country": string, "locationType": "physical" | "virtual" | "hybrid" },
   "suggestedDate": ISO 8601 datetime with offset, in the future (default ~1 month from today, 10:00 local time),
@@ -83,6 +83,23 @@ Given a short idea from an organizer, produce complete event details as a JSON o
 }
 Rules: use the city/country from the idea if given, otherwise default to Hyderabad, India (IST, +05:30).
 Use "virtual" only if the idea is clearly online. Respond with the JSON object only.`;
+}
+
+/**
+ * Some models split long text into duplicate keys ({"description": "p1", "description": "p2"}).
+ * JSON.parse keeps only the last one, so join all values of that key first.
+ */
+export function mergeDuplicateStringKey(json: Record<string, unknown>, raw: string, key: string) {
+    // Matches "key": "<JSON string>" including escaped quotes inside the value
+    const pattern = new RegExp('"' + key + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"', 'g');
+    const values = [...raw.matchAll(pattern)].map((m) => {
+        try {
+            return JSON.parse(`"${m[1]}"`) as string;
+        } catch {
+            return '';
+        }
+    }).map((v) => v.trim()).filter(Boolean);
+    if (values.length > 1) json[key] = values.join('\n\n');
 }
 
 /** Returns the model's date if it's a valid future date, otherwise ~30 days from now at 10:00. */
@@ -144,6 +161,10 @@ export async function generateEventFromPrompt(userPrompt: string): Promise<Gener
     } catch {
         console.error('❌ Groq returned invalid JSON:', content.slice(0, 300));
         throw new AIGenerationError('AI returned an invalid response. Please try again.');
+    }
+
+    if (json && typeof json === 'object') {
+        mergeDuplicateStringKey(json as Record<string, unknown>, content, 'description');
     }
 
     const parsed = aiResponseSchema.safeParse(json);

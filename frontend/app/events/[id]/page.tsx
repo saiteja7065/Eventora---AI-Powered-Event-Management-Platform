@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import { formatTimeRange } from '@/lib/utils';
 import { motion } from 'framer-motion';
 import {
     ArrowLeft,
@@ -345,7 +346,7 @@ export default function EventDetailPage() {
                                             <div>
                                                 <p className="font-medium">Time</p>
                                                 <p className="text-sm text-text-secondary">
-                                                    {formatEventTime(event.startTime)} - {formatEventTime(event.endTime)}
+                                                    {formatTimeRange(event.startTime, event.endTime)}
                                                 </p>
                                                 {event.timezone && (
                                                     <p className="text-xs text-text-muted">{event.timezone}</p>

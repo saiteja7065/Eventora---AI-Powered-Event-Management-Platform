@@ -12,7 +12,8 @@
         "prisma:studio": "prisma studio",
         "db:normalize-categories": "tsx src/scripts/normalize-categories.ts",
         "db:push": "prisma db push && npm run db:rls",
-        "db:rls": "prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma"
+        "db:rls": "prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma",
+        "test:e2e": "tsx src/scripts/e2e-smoke.ts"
     },
     "dependencies": {
         "@eventora/shared": "*",

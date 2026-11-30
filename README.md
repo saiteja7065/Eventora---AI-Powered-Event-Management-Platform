@@ -94,6 +94,7 @@ npm run dev
 | Command | What it does |
 |---|---|
 | `npm run build` | Type-checks shared + backend, builds the frontend |
+| `npm run test:e2e --workspace=backend` | API end-to-end test (50 checks) against the running backend. Needs test accounts in `.env.test.local` (gitignored): `TEST_ORGANIZER_EMAIL/PASSWORD`, `TEST_ATTENDEE_EMAIL/PASSWORD` |
 | `npm run db:normalize-categories --workspace=backend` | Dry run: shows how old events' categories map to the current list (add `-- --apply` to save) |
 
 ## 🔌 API overview
