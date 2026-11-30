@@ -72,7 +72,7 @@ export default function DashboardPage() {
             <main className="max-w-[1200px] mx-auto px-6 pt-12 pb-20">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                     <div>
-                        <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">My events</h1>
+                        <h1 className="text-[34px] sm:text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">My events</h1>
                         <p className="mt-2 text-[17px] text-slate">
                             {firstName ? `Hi ${firstName}. ` : ''}Events you’re hosting and how registrations are going.
                         </p>

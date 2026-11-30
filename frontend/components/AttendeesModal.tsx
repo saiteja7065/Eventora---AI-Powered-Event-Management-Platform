@@ -25,6 +25,16 @@ interface AttendeesModalProps {
     loading?: boolean;
 }
 
+/**
+ * Quote a CSV cell and neutralise spreadsheet formulas
+ * (a value starting with = + - @ would run as a formula in Excel).
+ */
+function csvCell(value: string): string {
+    let v = String(value ?? '');
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+}
+
 export default function AttendeesModal({
     isOpen,
     onClose,
@@ -50,7 +60,7 @@ export default function AttendeesModal({
                 a.user.email,
                 new Date(a.registeredAt).toLocaleDateString()
             ])
-        ].map(row => row.join(',')).join('\n');
+        ].map(row => row.map(csvCell).join(',')).join('\r\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv' });
         const url = window.URL.createObjectURL(blob);
@@ -97,7 +107,7 @@ export default function AttendeesModal({
                                         <div>
                                             <h2 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
                                                 <User className="w-6 h-6 text-primary" />
-                                                Event Attendees
+                                                Attendees
                                             </h2>
                                             <p className="text-sm text-text-secondary mt-1">
                                                 {eventTitle}
@@ -105,6 +115,8 @@ export default function AttendeesModal({
                                         </div>
                                         <button
                                             onClick={onClose}
+                                            type="button"
+                                            aria-label="Close"
                                             className="p-2 rounded-lg hover:bg-mist transition-colors"
                                         >
                                             <X className="w-5 h-5" />
@@ -114,7 +126,7 @@ export default function AttendeesModal({
                                     {/* Stats */}
                                     <div className="flex items-center gap-4 text-sm">
                                         <span className="text-text-secondary">
-                                            Total Attendees: <span className="text-ink font-semibold">{attendees.length}</span>
+                                            Registered: <span className="text-ink font-semibold">{attendees.length}</span>
                                         </span>
                                         {filteredAttendees.length !== attendees.length && (
                                             <span className="text-text-secondary">

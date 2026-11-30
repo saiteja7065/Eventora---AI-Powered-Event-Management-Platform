@@ -1,268 +1,189 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth-context';
-import { useRouter } from 'next/navigation';
-import { Calendar, MapPin, Clock, Loader2, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { getMyRegistrations, cancelRegistration } from '@/lib/api-client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Clock, Globe, Loader2, MapPin } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
+import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/layout/AppHeader';
+import { cancelRegistration, getMyRegistrations } from '@/lib/api-client';
 import { formatTimeRange } from '@/lib/utils';
-import Image from 'next/image';
 
-export default function MyRegistrationsPage() {
+interface RegistrationEvent {
+    id: string;
+    title: string;
+    city: string;
+    country: string;
+    address?: string | null;
+    startTime: string;
+    endTime: string;
+    locationType: string;
+    ticketPrice: number;
+}
+
+interface Registration {
+    id: string;
+    registeredAt: string;
+    event: RegistrationEvent;
+}
+
+export default function MyTicketsPage() {
     const { user, loading: authLoading } = useAuth();
     const router = useRouter();
 
-    const [registrations, setRegistrations] = useState<any[]>([]);
+    const [registrations, setRegistrations] = useState<Registration[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [confirmingId, setConfirmingId] = useState<string | null>(null);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
 
     useEffect(() => {
-        async function fetchRegistrations() {
-            if (!user) {
-                router.push('/login');
-                return;
-            }
-
-            setLoading(true);
-            console.log('Fetching registrations for user:', user.id);
-
-            const result = await getMyRegistrations();
-
-            console.log('Registration result:', result);
-
-            if (result.success && result.data) {
-                console.log('Registrations data:', result.data);
-                setRegistrations(result.data);
-                setError('');
-            } else {
-                console.error('Failed to fetch registrations:', result.error);
-                setError(result.error || 'Failed to fetch registrations');
-            }
-
-            setLoading(false);
-        }
-
-        if (!authLoading) {
-            fetchRegistrations();
-        }
-    }, [user?.id, authLoading, router]);
-
-    const handleCancelRegistration = async (eventId: string, eventTitle: string) => {
-        if (!confirm(`Are you sure you want to cancel your registration for "${eventTitle}"?`)) {
+        if (authLoading) return;
+        if (!user) {
+            router.push('/login');
             return;
         }
+        (async () => {
+            setLoading(true);
+            const result = await getMyRegistrations();
+            if (result.success && result.data) {
+                setRegistrations(result.data as Registration[]);
+                setError('');
+            } else {
+                setError(result.error || 'Couldn’t load your tickets. Try again.');
+            }
+            setLoading(false);
+        })();
+    }, [user?.id, authLoading, router]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const handleCancel = async (eventId: string) => {
         setCancellingId(eventId);
         const result = await cancelRegistration(eventId);
-
-        if (result.success) {
-            // Remove from list
-            setRegistrations(prev => prev.filter(reg => reg.event.id !== eventId));
-        } else {
-            alert(result.error || 'Failed to cancel registration');
-        }
-
         setCancellingId(null);
+        setConfirmingId(null);
+        if (result.success) {
+            setRegistrations((prev) => prev.filter((r) => r.event.id !== eventId));
+        } else {
+            setError(result.error || 'Couldn’t cancel the registration. Try again.');
+        }
     };
 
-    const formatEventDate = (date: string | Date) => {
-        const eventDate = new Date(date);
-        return eventDate.toLocaleDateString('en-US', {
-            weekday: 'short',
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric'
-        });
-    };
+    const now = new Date();
+    const upcoming = registrations
+        .filter((r) => new Date(r.event.endTime) >= now)
+        .sort((a, b) => +new Date(a.event.startTime) - +new Date(b.event.startTime));
+    const past = registrations
+        .filter((r) => new Date(r.event.endTime) < now)
+        .sort((a, b) => +new Date(b.event.startTime) - +new Date(a.event.startTime));
 
-    const formatEventTime = (date: string | Date) => {
-        const eventDate = new Date(date);
-        return eventDate.toLocaleTimeString('en-US', {
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-        });
-    };
+    const renderTicket = (registration: Registration, isPast: boolean) => {
+        const { event } = registration;
+        const start = new Date(event.startTime);
+        const place =
+            event.locationType === 'virtual'
+                ? 'Online'
+                : [event.address, `${event.city}, ${event.country}`].filter(Boolean).join(', ');
 
-    if (authLoading || loading) {
         return (
-            <div className="min-h-screen bg-bg-primary flex items-center justify-center">
-                <div className="relative z-10 text-center">
-                    <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
-                    <p className="text-text-secondary">Loading your tickets…</p>
+            <li key={registration.id} className={`ticket ${isPast ? 'opacity-70' : ''}`}>
+                <div className="ticket-stub">
+                    <span className="text-[15px] font-semibold">{start.toLocaleDateString('en-US', { month: 'short' })}</span>
+                    <span className="text-[38px] font-bold leading-none tabular tracking-tight">{start.getDate()}</span>
+                    <span className="text-sm mt-1">{start.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                 </div>
-            </div>
+                <span aria-hidden="true" className="ticket-notch left-[82px] -top-[11px]" />
+                <span aria-hidden="true" className="ticket-notch left-[82px] -bottom-[11px]" />
+
+                <div className="ticket-body flex flex-col gap-1.5">
+                    <h3 className="text-[19px] font-bold leading-snug">
+                        <Link href={`/events/${event.id}`} className="hover:underline">{event.title}</Link>
+                    </h3>
+                    <p className="flex items-center gap-2 text-[15px] text-slate">
+                        <Clock aria-hidden="true" className="w-4 h-4 shrink-0" />
+                        {formatTimeRange(event.startTime, event.endTime)}
+                    </p>
+                    <p className="flex items-center gap-2 text-[15px] text-slate">
+                        {event.locationType === 'virtual'
+                            ? <Globe aria-hidden="true" className="w-4 h-4 shrink-0" />
+                            : <MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />}
+                        <span className="truncate">{place}</span>
+                    </p>
+                    <p className="text-sm text-slate">
+                        Registered {new Date(registration.registeredAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+
+                    {!isPast && (
+                        confirmingId === event.id ? (
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="text-sm">Cancel this registration?</span>
+                                <Button variant="danger" size="sm" onClick={() => handleCancel(event.id)} disabled={cancellingId === event.id}>
+                                    {cancellingId === event.id ? 'Cancelling…' : 'Cancel registration'}
+                                </Button>
+                                <Button variant="ghost" size="sm" onClick={() => setConfirmingId(null)}>Keep my spot</Button>
+                            </div>
+                        ) : (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                <Link href={`/events/${event.id}`} className="inline-flex items-center h-9 px-3 rounded-lg border border-line text-sm font-semibold hover:bg-mist">
+                                    View event
+                                </Link>
+                                <button type="button" onClick={() => setConfirmingId(event.id)} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold text-danger hover:bg-red-50">
+                                    Cancel registration
+                                </button>
+                            </div>
+                        )
+                    )}
+                </div>
+            </li>
         );
-    }
+    };
 
     return (
-        <div className="min-h-screen bg-bg-primary pb-16">
+        <div className="min-h-screen bg-page">
             <AppHeader />
 
-            <div className="relative z-10">
-                {/* Header */}
-                <div className="max-w-[1200px] mx-auto px-6 pt-8 pb-6">
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex items-center text-text-secondary hover:text-primary transition-colors mb-6"
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Browse events
-                    </Link>
+            <main className="max-w-[1200px] mx-auto px-6 pt-12 pb-20">
+                <h1 className="text-[34px] sm:text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">My tickets</h1>
+                <p className="mt-2 text-[17px] text-slate">Events you’ve registered for.</p>
 
-                    <div
-                    >
-                        <h1 className="text-4xl md:text-5xl font-bold mb-2">
-                            <span className="gradient-text">My tickets</span>
-                        </h1>
-                        <p className="text-xl text-text-secondary">
-                            Events you’ve registered for.
-                        </p>
+                {error && <p role="alert" className="mt-6 rounded-lg bg-red-50 text-danger px-4 py-3">{error}</p>}
+
+                {authLoading || loading ? (
+                    <div className="flex items-center gap-3 py-16 text-slate">
+                        <Loader2 className="w-5 h-5 animate-spin" /> Loading your tickets…
                     </div>
-                </div>
+                ) : registrations.length === 0 ? (
+                    <div className="mt-8 rounded-xl border border-line bg-white p-12 text-center">
+                        <h2 className="text-2xl font-bold mb-2">No tickets yet</h2>
+                        <p className="text-slate mb-6">When you register for an event, your ticket shows up here.</p>
+                        <Link href="/events/discover" className="inline-flex items-center h-11 px-5 rounded-lg bg-ink text-white font-semibold hover:bg-[#2B3149]">
+                            Browse events
+                        </Link>
+                    </div>
+                ) : (
+                    <>
+                        <section className="mt-8">
+                            <h2 className="text-xl font-bold mb-4">Upcoming <span className="text-slate font-normal tabular">({upcoming.length})</span></h2>
+                            {upcoming.length === 0 ? (
+                                <p className="text-slate">No upcoming events. <Link href="/events/discover" className="font-semibold text-ink underline underline-offset-2">Browse events</Link></p>
+                            ) : (
+                                <ul className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                                    {upcoming.map((r) => renderTicket(r, false))}
+                                </ul>
+                            )}
+                        </section>
 
-                {/* Content */}
-                <div className="max-w-[1200px] mx-auto px-6 pb-12">
-                    {error && (
-                        <Card variant="glass" className="p-6 mb-6 bg-red-50 border-red-500/20">
-                            <p className="text-danger">{error}</p>
-                        </Card>
-                    )}
-
-                    {registrations.length === 0 ? (
-                        <div
-                        >
-                            <Card variant="glass" className="p-12 text-center">
-                                <div className="max-w-md mx-auto">
-                                    <h2 className="text-2xl font-bold mb-4">
-                                        No tickets yet
-                                    </h2>
-                                    <p className="text-text-secondary mb-6">
-                                        When you register for an event, your ticket shows up here.
-                                    </p>
-                                    <Link href="/events/discover">
-                                        <Button variant="gradient" size="lg">
-                                            Browse events
-                                        </Button>
-                                    </Link>
-                                </div>
-                            </Card>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="mb-6 text-text-secondary">
-                                {registrations.length} {registrations.length === 1 ? 'event' : 'events'}
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                {registrations.map((registration, index) => {
-                                    const event = registration.event;
-                                    const isPastEvent = new Date(event.endTime) < new Date();
-
-                                    return (
-                                        <div
-                                            key={registration.id}
-                                        >
-                                            <Card variant="glass" className="overflow-hidden">
-                                                <div className="flex flex-col md:flex-row">
-                                                    {/* Event Image */}
-                                                    <div className="relative h-48 md:h-auto md:w-48 flex-shrink-0">
-                                                        <Image
-                                                            src={event.coverImage.url}
-                                                            alt={event.coverImage.alt || event.title}
-                                                            fill
-                                                            className="object-cover"
-                                                            unoptimized
-                                                        />
-                                                        {isPastEvent && (
-                                                            <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                                                <span className="text-ink font-semibold px-4 py-2 bg-gray-500/80 rounded">
-                                                                    Past Event
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-
-                                                    {/* Event Details */}
-                                                    <div className="p-6 flex-1">
-                                                        <h3 className="text-xl font-bold mb-3 line-clamp-2">
-                                                            {event.title}
-                                                        </h3>
-
-                                                        <div className="space-y-2 mb-4">
-                                                            {/* Date */}
-                                                            <div className="flex items-center gap-2 text-sm text-text-secondary">
-                                                                <Calendar className="w-4 h-4 text-primary flex-shrink-0" />
-                                                                <span>{formatEventDate(event.startTime)}</span>
-                                                            </div>
-
-                                                            {/* Time */}
-                                                            <div className="flex items-center gap-2 text-sm text-text-secondary">
-                                                                <Clock className="w-4 h-4 text-primary flex-shrink-0" />
-                                                                <span>
-                                                                    {formatTimeRange(event.startTime, event.endTime)}
-                                                                </span>
-                                                            </div>
-
-                                                            {/* Location */}
-                                                            <div className="flex items-center gap-2 text-sm text-text-secondary">
-                                                                <MapPin className="w-4 h-4 text-primary flex-shrink-0" />
-                                                                <span>
-                                                                    {event.city}, {event.country}
-                                                                    {event.locationType === 'virtual' && ' (Virtual)'}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Registration Info */}
-                                                        <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
-                                                            <p className="text-sm text-leaf">
-                                                                ✓ Registered on {new Date(registration.registeredAt).toLocaleDateString()}
-                                                            </p>
-                                                        </div>
-
-                                                        {/* Actions */}
-                                                        <div className="flex gap-2">
-                                                            <Link href={`/events/${event.id}`} className="flex-1">
-                                                                <Button variant="ghost" className="w-full">
-                                                                    View Details
-                                                                </Button>
-                                                            </Link>
-
-                                                            {!isPastEvent && (
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    className="text-danger hover:text-red-800"
-                                                                    onClick={() => handleCancelRegistration(event.id, event.title)}
-                                                                    disabled={cancellingId === event.id}
-                                                                >
-                                                                    {cancellingId === event.id ? (
-                                                                        <>
-                                                                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                                                            Cancelling...
-                                                                        </>
-                                                                    ) : (
-                                                                        'Cancel Registration'
-                                                                    )}
-                                                                </Button>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </Card>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </>
-                    )}
-                </div>
-            </div>
+                        {past.length > 0 && (
+                            <section className="mt-12">
+                                <h2 className="text-xl font-bold mb-4">Past <span className="text-slate font-normal tabular">({past.length})</span></h2>
+                                <ul className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                                    {past.map((r) => renderTicket(r, true))}
+                                </ul>
+                            </section>
+                        )}
+                    </>
+                )}
+            </main>
         </div>
     );
 }

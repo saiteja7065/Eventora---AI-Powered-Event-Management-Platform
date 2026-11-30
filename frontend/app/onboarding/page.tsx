@@ -80,7 +80,7 @@ export default function OnboardingPage() {
     };
 
     const handleSkip = () => {
-        router.push('/dashboard');
+        router.push('/events/discover');
     };
 
     const handleComplete = async () => {
@@ -96,7 +96,7 @@ export default function OnboardingPage() {
         const result = await saveUserPreferences(preferences);
 
         if (result.success) {
-            router.push('/dashboard');
+            router.push('/events/discover');
         } else {
             setError(result.error || 'Failed to save preferences');
             setLoading(false);
@@ -131,16 +131,16 @@ export default function OnboardingPage() {
                 </div>
 
                 <Card variant="glass">
-                    <CardContent className="p-8">
+                    <CardContent className="p-5 sm:p-8">
                         <>
                             {/* Step 1: Interests */}
                             {currentStep === 1 && (
                                 <div
                                     key="step1"
                                 >
-                                    <h2 className="text-3xl font-bold mb-2 gradient-text">What are you interested in?</h2>
+                                    <h2 className="text-3xl font-bold mb-2">What are you interested in?</h2>
                                     <p className="text-text-secondary mb-6">
-                                        Select the event categories you'd like to see. Choose at least one.
+                                        Pick the kinds of events you’d like to see. Choose at least one.
                                     </p>
 
                                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
@@ -180,9 +180,9 @@ export default function OnboardingPage() {
                                 <div
                                     key="step2"
                                 >
-                                    <h2 className="text-3xl font-bold mb-2 gradient-text">Where are you located?</h2>
+                                    <h2 className="text-3xl font-bold mb-2">Where are you located?</h2>
                                     <p className="text-text-secondary mb-6">
-                                        Help us show you events near you
+                                        We’ll show events in your city first.
                                     </p>
 
                                     <div className="max-w-md mx-auto space-y-4">
@@ -212,7 +212,7 @@ export default function OnboardingPage() {
                                                 type="text"
                                                 value={location.city}
                                                 onChange={(e) => setLocation({ ...location, city: e.target.value })}
-                                                placeholder="e.g., New York"
+                                                placeholder="Hyderabad"
                                                 className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink"
                                             />
                                         </div>
@@ -225,9 +225,9 @@ export default function OnboardingPage() {
                                 <div
                                     key="step3"
                                 >
-                                    <h2 className="text-3xl font-bold mb-2 gradient-text">Stay updated</h2>
+                                    <h2 className="text-3xl font-bold mb-2">Stay updated</h2>
                                     <p className="text-text-secondary mb-6">
-                                        Choose how you'd like to hear from us
+                                        Choose what we email you. You can change this later.
                                     </p>
 
                                     <div className="max-w-md mx-auto space-y-4">
@@ -238,16 +238,20 @@ export default function OnboardingPage() {
                                                         <Mail className="w-5 h-5 text-primary" />
                                                     </div>
                                                     <div>
-                                                        <p className="font-medium">Email Notifications</p>
+                                                        <p className="font-medium" id="label-email">Email notifications</p>
                                                         <p className="text-sm text-text-secondary">Event updates and announcements</p>
                                                     </div>
                                                 </div>
                                                 <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={notifications.email}
+                                                    aria-labelledby="label-email"
                                                     onClick={() => setNotifications({ ...notifications, email: !notifications.email })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.email ? 'bg-primary' : 'bg-mist' }`}
-                                                >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.email ? 'translate-x-6' : 'translate-x-0.5' }`} />
-                                                </button>
+                                                    className={`relative w-12 h-7 shrink-0 rounded-full border transition-colors ${notifications.email ? 'bg-ink border-ink' : 'bg-[#D5D8E0] border-[#C4C8D2]'}`}
+                                                    >
+                                                        <span className={`absolute top-0.5 left-0.5 w-[22px] h-[22px] rounded-full bg-white shadow-sm transition-transform ${notifications.email ? 'translate-x-5' : ''}`} />
+                                                    </button>
                                             </div>
                                         </div>
 
@@ -258,16 +262,20 @@ export default function OnboardingPage() {
                                                         <Bell className="w-5 h-5 text-slate" />
                                                     </div>
                                                     <div>
-                                                        <p className="font-medium">Event Reminders</p>
+                                                        <p className="font-medium" id="label-eventReminders">Event reminders</p>
                                                         <p className="text-sm text-text-secondary">Get notified before events start</p>
                                                     </div>
                                                 </div>
                                                 <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={notifications.eventReminders}
+                                                    aria-labelledby="label-eventReminders"
                                                     onClick={() => setNotifications({ ...notifications, eventReminders: !notifications.eventReminders })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.eventReminders ? 'bg-primary' : 'bg-mist' }`}
-                                                >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.eventReminders ? 'translate-x-6' : 'translate-x-0.5' }`} />
-                                                </button>
+                                                    className={`relative w-12 h-7 shrink-0 rounded-full border transition-colors ${notifications.eventReminders ? 'bg-ink border-ink' : 'bg-[#D5D8E0] border-[#C4C8D2]'}`}
+                                                    >
+                                                        <span className={`absolute top-0.5 left-0.5 w-[22px] h-[22px] rounded-full bg-white shadow-sm transition-transform ${notifications.eventReminders ? 'translate-x-5' : ''}`} />
+                                                    </button>
                                             </div>
                                         </div>
 
@@ -278,16 +286,20 @@ export default function OnboardingPage() {
                                                         <Mail className="w-5 h-5 text-leaf" />
                                                     </div>
                                                     <div>
-                                                        <p className="font-medium">Weekly Digest</p>
+                                                        <p className="font-medium" id="label-weeklyDigest">Weekly digest</p>
                                                         <p className="text-sm text-text-secondary">Curated events based on your interests</p>
                                                     </div>
                                                 </div>
                                                 <button
+                                                    type="button"
+                                                    role="switch"
+                                                    aria-checked={notifications.weeklyDigest}
+                                                    aria-labelledby="label-weeklyDigest"
                                                     onClick={() => setNotifications({ ...notifications, weeklyDigest: !notifications.weeklyDigest })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.weeklyDigest ? 'bg-primary' : 'bg-mist' }`}
-                                                >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.weeklyDigest ? 'translate-x-6' : 'translate-x-0.5' }`} />
-                                                </button>
+                                                    className={`relative w-12 h-7 shrink-0 rounded-full border transition-colors ${notifications.weeklyDigest ? 'bg-ink border-ink' : 'bg-[#D5D8E0] border-[#C4C8D2]'}`}
+                                                    >
+                                                        <span className={`absolute top-0.5 left-0.5 w-[22px] h-[22px] rounded-full bg-white shadow-sm transition-transform ${notifications.weeklyDigest ? 'translate-x-5' : ''}`} />
+                                                    </button>
                                             </div>
                                         </div>
                                     </div>
@@ -303,7 +315,7 @@ export default function OnboardingPage() {
                         )}
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-line">
+                        <div className="flex flex-wrap items-center justify-between gap-3 mt-8 pt-6 border-t border-line">
                             <div>
                                 {currentStep > 1 && (
                                     <Button

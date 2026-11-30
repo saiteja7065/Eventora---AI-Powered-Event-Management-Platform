@@ -68,22 +68,15 @@ export default function EventDetailPage() {
 
 
     const handleShare = async () => {
-        if (navigator.share && event) {
-            try {
-                await navigator.share({
-                    title: event.title,
-                    text: event.description,
-                    url: window.location.href
-                });
-            } catch (err) {
-                // User cancelled share or share not supported
-                console.log('Share cancelled');
-            }
-        } else {
-            // Fallback: copy to clipboard
+        try {
             await navigator.clipboard.writeText(window.location.href);
             setLinkCopied(true);
             setTimeout(() => setLinkCopied(false), 2500);
+        } catch {
+            // Clipboard blocked: fall back to the system share sheet where available
+            if (navigator.share && event) {
+                navigator.share({ title: event.title, url: window.location.href }).catch(() => {});
+            }
         }
     };
 
@@ -234,7 +227,7 @@ export default function EventDetailPage() {
                                 </span>
                             ))}
                         </div>
-                        <h1 className="mt-3 text-[46px] leading-[1.08] font-bold tracking-[-0.03em] max-w-[18ch]">{event.title}</h1>
+                        <h1 className="mt-3 text-[34px] sm:text-[46px] leading-[1.08] font-bold tracking-[-0.03em] max-w-[18ch]">{event.title}</h1>
 
                         {event.creator && (
                             <div className="flex items-center gap-3 mt-5">
@@ -247,6 +240,11 @@ export default function EventDetailPage() {
                                 </div>
                             </div>
                         )}
+
+                        <a href="#registration" className="lg:hidden mt-6 flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                            <span className="font-semibold">{startDateLabel}, {timeOf(start)}</span>
+                            <span className="inline-flex items-center h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold">{isOrganizer ? 'Manage' : registrationStatus?.isRegistered ? 'Your ticket' : 'Register'}</span>
+                        </a>
 
                         <section className="mt-10 max-w-[68ch]">
                             <h2 className="text-[22px] font-bold mb-3">About this event</h2>
@@ -276,7 +274,7 @@ export default function EventDetailPage() {
                     </article>
 
                     {/* Ticket panel */}
-                    <aside aria-label="Registration" className="flex-[1_1_320px] max-w-[400px] lg:sticky lg:top-6">
+                    <aside id="registration" aria-label="Registration" className="scroll-mt-6 flex-[1_1_320px] max-w-[400px] lg:sticky lg:top-6">
                         <div className="relative bg-white border border-line rounded-2xl overflow-hidden">
                             <div className="bg-marigold px-6 py-[22px]">
                                 <p className="text-[15px] font-semibold">{startDateLabel}</p>

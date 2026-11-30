@@ -305,7 +305,7 @@ export default function CreateEventPage() {
 
                 {/* Header */}
                 <div className="mb-8">
-                    <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">Create an event</h1>
+                    <h1 className="text-[34px] sm:text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">Create an event</h1>
                     <p className="mt-2 text-[17px] text-slate max-w-[60ch]">
                         Describe it in a sentence and we’ll draft the details, or fill them in yourself.
                     </p>
@@ -631,7 +631,7 @@ export default function CreateEventPage() {
                                             <input
                                                 type="number"
                                                 name="ticketPrice"
-                                                placeholder="0 for free"
+                                                placeholder="0 for a free event"
                                                 defaultValue="0"
                                                 step="0.01"
                                                 min="0"
@@ -730,7 +730,7 @@ export default function CreateEventPage() {
                                             required
                                             value={manualFormData.description}
                                             onChange={(e) => setManualFormData({ ...manualFormData, description: e.target.value })}
-                                            placeholder="Describe your event..."
+                                            placeholder="What will people do, learn or enjoy?"
                                             rows={4}
                                             className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink resize-none"
                                         />
@@ -760,7 +760,7 @@ export default function CreateEventPage() {
                                                 required
                                                 value={manualFormData.city}
                                                 onChange={(e) => setManualFormData({ ...manualFormData, city: e.target.value })}
-                                                placeholder="San Francisco"
+                                                placeholder="Hyderabad"
                                                 className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
@@ -773,7 +773,7 @@ export default function CreateEventPage() {
                                                 required
                                                 value={manualFormData.country}
                                                 onChange={(e) => setManualFormData({ ...manualFormData, country: e.target.value })}
-                                                placeholder="USA"
+                                                placeholder="India"
                                                 className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
@@ -839,7 +839,7 @@ export default function CreateEventPage() {
                                             type="number"
                                             value={manualFormData.ticketPrice}
                                             onChange={(e) => setManualFormData({ ...manualFormData, ticketPrice: e.target.value })}
-                                            placeholder="0 for free"
+                                            placeholder="0 for a free event"
                                             min="0"
                                             step="0.01"
                                             className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"

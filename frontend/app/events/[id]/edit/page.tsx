@@ -252,7 +252,7 @@ export default function EditEventPage() {
                                                 setValidationErrors({ ...validationErrors, title: '' });
                                             }
                                         }}
-                                        placeholder="e.g., Tech Conference 2024"
+                                        placeholder="Indie Music Night"
                                         className={`w-full px-4 py-3 bg-white border rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink text-xl font-bold ${validationErrors.title ? 'border-danger' : 'border-line' }`}
                                     />
                                     {validationErrors.title && (
@@ -269,7 +269,7 @@ export default function EditEventPage() {
                                         required
                                         value={formData.description}
                                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                        placeholder="Describe your event..."
+                                        placeholder="What will people do, learn or enjoy?"
                                         rows={4}
                                         className={`w-full px-4 py-3 bg-white border rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink resize-none ${validationErrors.description ? 'border-danger' : 'border-line' }`}
                                     />
@@ -321,7 +321,7 @@ export default function EditEventPage() {
                                             required
                                             value={formData.city}
                                             onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                                            placeholder="San Francisco"
+                                            placeholder="Hyderabad"
                                             className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
@@ -334,7 +334,7 @@ export default function EditEventPage() {
                                             required
                                             value={formData.country}
                                             onChange={(e) => setFormData({ ...formData, country: e.target.value })}
-                                            placeholder="USA"
+                                            placeholder="India"
                                             className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
@@ -390,7 +390,7 @@ export default function EditEventPage() {
                                             type="number"
                                             value={formData.ticketPrice}
                                             onChange={(e) => setFormData({ ...formData, ticketPrice: e.target.value })}
-                                            placeholder="0 for free"
+                                            placeholder="0 for a free event"
                                             step="0.01"
                                             min="0"
                                             className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"

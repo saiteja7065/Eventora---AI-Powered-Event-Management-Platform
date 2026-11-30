@@ -153,7 +153,7 @@ export default function DiscoverPage() {
             <main className="max-w-[1200px] mx-auto px-6 pt-12 pb-20">
                 {/* Heading */}
                 <div className="mb-7">
-                    <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">
+                    <h1 className="text-[34px] sm:text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">
                         {city ? `Events in ${city}` : 'Upcoming events'}
                     </h1>
                     <form onSubmit={applyCity} className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-slate">

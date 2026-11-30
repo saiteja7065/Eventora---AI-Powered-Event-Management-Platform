@@ -81,7 +81,7 @@ export default function EventCard({ event }: EventCardProps) {
                     <div className="flex items-baseline gap-2.5">
                         {spotsLeft !== null && (
                             <span className={`text-sm ${fewLeft ? 'text-danger font-semibold' : 'text-slate'}`}>
-                                {spotsLeft === 0 ? 'Full' : `${spotsLeft} spots left`}
+                                {spotsLeft === 0 ? 'Full' : `${spotsLeft} ${spotsLeft === 1 ? 'spot' : 'spots'} left`}
                             </span>
                         )}
                         <span className={`text-[17px] font-bold ${isFree ? 'text-leaf' : 'text-ink'}`}>{price}</span>
