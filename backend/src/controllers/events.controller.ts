@@ -116,10 +116,12 @@ export async function getEvents(req: Request, res: Response) {
         }
         if (q.locationType) where.locationType = q.locationType;
 
-        const orderBy: Prisma.EventOrderByWithRelationInput =
-            q.sortBy === 'price' ? { ticketPrice: q.sortOrder }
-                : q.sortBy === 'createdAt' ? { createdAt: q.sortOrder }
-                    : { startTime: q.sortOrder };
+        // Popularity = number of registrations (most first, whatever sortOrder says); soonest breaks ties
+        const orderBy: Prisma.EventOrderByWithRelationInput[] =
+            q.sortBy === 'price' ? [{ ticketPrice: q.sortOrder }]
+                : q.sortBy === 'createdAt' ? [{ createdAt: q.sortOrder }]
+                    : q.sortBy === 'popularity' ? [{ registrations: { _count: 'desc' } }, { startTime: 'asc' }]
+                        : [{ startTime: q.sortOrder }];
 
         const [events, total] = await Promise.all([
             prisma.event.findMany({

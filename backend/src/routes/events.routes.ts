@@ -12,6 +12,7 @@ import { authenticateUser, optionalAuth } from '../middleware/auth.middleware.js
 import { rateLimit } from '../middleware/rateLimit.middleware.js';
 import { checkInTicket, getCheckInSummary } from '../controllers/checkin.controller.js';
 import { getEventAnalytics, getOrganizerAnalytics, recordEventView } from '../controllers/analytics.controller.js';
+import { getRecommendedEvents, getTrendingEvents } from '../controllers/discovery.controller.js';
 import { uploadEventImage as uploadMiddleware } from '../middleware/upload.middleware.js';
 import {
     registerForEvent,
@@ -37,6 +38,12 @@ router.get('/my-events', authenticateUser, getMyEvents);
 // GET /api/events/my-registrations - Get user's registered events (requires auth)
 // IMPORTANT: Must be before /:id route to prevent route matching conflict
 router.get('/my-registrations', authenticateUser, getMyRegistrations);
+
+// GET /api/events/trending - Most active upcoming events this week (public)
+router.get('/trending', getTrendingEvents);
+
+// GET /api/events/recommended - Personal picks when signed in, popular events otherwise
+router.get('/recommended', optionalAuth, getRecommendedEvents);
 
 // GET /api/events/analytics - Analytics across the user's events (requires auth)
 router.get('/analytics', authenticateUser, getOrganizerAnalytics);

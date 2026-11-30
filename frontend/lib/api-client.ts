@@ -124,7 +124,7 @@ export interface GetEventsParams {
     minPrice?: number;
     maxPrice?: number;
     locationType?: 'physical' | 'virtual' | 'hybrid';
-    sortBy?: 'date' | 'price' | 'startTime' | 'createdAt';
+    sortBy?: 'date' | 'price' | 'startTime' | 'createdAt' | 'popularity';
     sortOrder?: 'asc' | 'desc';
     page?: number;
     limit?: number;
@@ -912,5 +912,68 @@ export function recordEventView(eventId: string): void {
             .catch(() => {});
     } catch {
         // sessionStorage unavailable (private mode etc.): skip counting
+    }
+}
+
+// ─── Discovery ───────────────────────────────────────────────────────────────
+
+export interface DiscoveryEvent {
+    id: string;
+    title: string;
+    categories: string[];
+    city: string;
+    country: string;
+    startTime: string;
+    endTime: string;
+    ticketPrice: number;
+    capacity: number | null;
+    locationType: string;
+    registeredCount: number;
+    recentRegistrations: number;
+    recentViews: number;
+    /** Why it was recommended, e.g. "Matches your interest in Music" */
+    reasons?: string[];
+}
+
+export interface TrendingResponse {
+    /** 'activity': ranked by this week's registrations and views. 'upcoming': nothing active yet, soonest first. */
+    basis: 'activity' | 'upcoming';
+    windowDays: number;
+    events: DiscoveryEvent[];
+}
+
+export interface RecommendedResponse {
+    /** 'personal': based on interests, city and past registrations. 'popular': not enough to go on. */
+    basis: 'personal' | 'popular';
+    events: DiscoveryEvent[];
+}
+
+/** Most active upcoming events this week (optionally in one city, plus online events). */
+export async function getTrendingEvents(city?: string): Promise<{ success: boolean; data?: TrendingResponse; error?: string }> {
+    try {
+        const query = new URLSearchParams({ limit: '10' });
+        if (city) query.set('city', city);
+        const response = await fetch(`${API_URL}/api/events/trending?${query}`, { cache: 'no-store' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return { success: false, error: data.error || 'Couldn’t load trending events' };
+        return { success: true, data: data.data };
+    } catch {
+        return { success: false, error: 'Couldn’t reach the server.' };
+    }
+}
+
+/** Personal picks when signed in (popular events otherwise). */
+export async function getRecommendedEvents(): Promise<{ success: boolean; data?: RecommendedResponse; error?: string }> {
+    try {
+        const token = await getAuthToken();
+        const response = await fetch(`${API_URL}/api/events/recommended?limit=4`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return { success: false, error: data.error || 'Couldn’t load recommendations' };
+        return { success: true, data: data.data };
+    } catch {
+        return { success: false, error: 'Couldn’t reach the server.' };
     }
 }

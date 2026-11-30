@@ -17,10 +17,12 @@ interface EventCardProps {
         locationType: string;
         registeredCount?: number;
     };
+    /** A short line above the title, e.g. why it's recommended */
+    note?: string;
 }
 
 /** Event shown as a ticket: date stub, perforation, details. */
-export default function EventCard({ event }: EventCardProps) {
+export default function EventCard({ event, note }: EventCardProps) {
     const start = new Date(event.startTime);
     const month = start.toLocaleDateString('en-US', { month: 'short' });
     const day = start.getDate();
@@ -58,6 +60,7 @@ export default function EventCard({ event }: EventCardProps) {
 
             {/* Details */}
             <div className="ticket-body flex flex-col gap-1.5">
+                {note && <p className="text-[13px] font-semibold text-[#8A560A]">{note}</p>}
                 <h3 className="text-[19px] font-bold leading-snug">{event.title}</h3>
                 <p className="flex items-center gap-2 text-[15px] text-slate">
                     <Clock aria-hidden="true" className="w-4 h-4 shrink-0" />

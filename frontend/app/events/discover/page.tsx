@@ -8,8 +8,9 @@ import { getEvents, getUserPreferences, GetEventsParams } from '@/lib/api-client
 import AppHeader from '@/components/layout/AppHeader';
 import { useAuth } from '@/lib/auth-context';
 import { CATEGORIES } from '@/lib/categories';
+import DiscoverySections from '@/components/discovery/DiscoverySections';
 
-type SortOption = 'date_asc' | 'date_desc' | 'price_asc' | 'price_desc' | 'newest';
+type SortOption = 'date_asc' | 'date_desc' | 'price_asc' | 'price_desc' | 'newest' | 'popular';
 
 const SORT_PARAMS: Record<SortOption, Pick<GetEventsParams, 'sortBy' | 'sortOrder'>> = {
     date_asc: { sortBy: 'date', sortOrder: 'asc' },
@@ -17,6 +18,7 @@ const SORT_PARAMS: Record<SortOption, Pick<GetEventsParams, 'sortBy' | 'sortOrde
     price_asc: { sortBy: 'price', sortOrder: 'asc' },
     price_desc: { sortBy: 'price', sortOrder: 'desc' },
     newest: { sortBy: 'createdAt', sortOrder: 'desc' },
+    popular: { sortBy: 'popularity', sortOrder: 'desc' },
 };
 
 /** Convert the date filter into an ISO start/end range (local time). */
@@ -144,6 +146,9 @@ export default function DiscoverPage() {
         setPage(1);
     };
 
+    // Trending and recommendations show while browsing, not while searching or filtering
+    const browsing = page === 1 && !search && !category && !locationType && priceFilter === 'all' && dateFilter === 'all';
+
     const resultLabel = `${pagination.total} ${pagination.total === 1 ? 'event' : 'events'}`;
 
     return (
@@ -174,6 +179,9 @@ export default function DiscoverPage() {
                         )}
                     </form>
                 </div>
+
+                {browsing && <DiscoverySections signedIn={Boolean(user)} city={city} />}
+                {browsing && <h2 className="text-2xl font-bold mb-4">All events</h2>}
 
                 {/* Filter bar */}
                 <div role="search" className="flex flex-wrap gap-3 p-3 bg-white border border-line rounded-xl">
@@ -256,6 +264,7 @@ export default function DiscoverPage() {
                         <select value={sortBy} onChange={(e) => { setSortBy(e.target.value as SortOption); setPage(1); }} className="h-10 rounded-lg border border-line bg-white px-3 text-ink">
                             <option value="date_asc">Date, soonest first</option>
                             <option value="date_desc">Date, latest first</option>
+                            <option value="popular">Most popular</option>
                             <option value="newest">Recently added</option>
                             <option value="price_asc">Price, low to high</option>
                             <option value="price_desc">Price, high to low</option>

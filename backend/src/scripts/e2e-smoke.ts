@@ -336,6 +336,56 @@ async function main() {
         const myEventsViews = await call('GET', '/api/events/my-events', organizer);
         check('My events shows real view counts', myEventsViews.body?.data?.find((e: any) => e.id === paidEventId)?.stats?.views === 2);
 
+        console.log('\nTrending & recommendations');
+        // A fictional city keeps real events in the shared database out of these checks
+        const jazz = await call('POST', '/api/events', organizer, {
+            title: 'Jazz in the Park',
+            description: 'Live jazz trios on the lawn. Bring a blanket.',
+            categories: ['music'],
+            coverImage: { url: 'https://images.unsplash.com/photo-1511192336575-5a79af67a629', alt: 'Jazz in the Park', source: 'unsplash' },
+            locationType: 'physical',
+            city: 'Testville',
+            country: 'India',
+            startTime: inDays(10, 12),
+            endTime: inDays(10, 15),
+            capacity: 20,
+            ticketPrice: 0,
+        });
+        const jazzId = jazz.body?.data?.id;
+        if (jazzId) createdEventIds.push(jazzId);
+        await call('PATCH', `/api/events/${jazzId}`, organizer, { status: 'PUBLISHED' });
+
+        const trending = (await call('GET', '/api/events/trending?limit=20')).body?.data;
+        const trendingIds = (trending?.events ?? []).map((e: any) => e.id);
+        check('Trending ranks events with activity this week', trending?.basis === 'activity' && trendingIds.includes(paidEventId) && !trendingIds.includes(jazzId), { basis: trending?.basis, n: trendingIds.length });
+        const quietCity = (await call('GET', '/api/events/trending?city=Testville')).body?.data;
+        check('No activity in a city → soonest events, labelled as such', quietCity?.basis === 'upcoming' && quietCity?.events?.[0]?.id === jazzId, quietCity);
+        check('Trending limit is validated (400)', (await call('GET', '/api/events/trending?limit=500')).status === 400);
+
+        const popular = (await call('GET', '/api/events?sortBy=popularity&limit=50')).body?.data?.events?.map((e: any) => e.id) ?? [];
+        check('Sort by popularity puts registered events first', popular.indexOf(paidEventId) !== -1 && popular.indexOf(paidEventId) < popular.indexOf(jazzId), { paid: popular.indexOf(paidEventId), jazz: popular.indexOf(jazzId) });
+
+        const anon = (await call('GET', '/api/events/recommended')).body?.data;
+        check('Signed-out visitors get popular events', anon?.basis === 'popular' && Array.isArray(anon?.events));
+
+        // Give the attendee interests and a city, then restore what they had
+        const originalPrefs = (await call('GET', '/api/user/preferences', attendee)).body?.data;
+        await call('POST', '/api/user/preferences', attendee, { interests: ['music'], location: { city: 'testville', country: 'India' } });
+        const forAttendee = (await call('GET', '/api/events/recommended?limit=20', attendee)).body?.data;
+        const jazzPick = forAttendee?.events?.find((e: any) => e.id === jazzId);
+        check('Recommendations match interests and city', forAttendee?.basis === 'personal' && jazzPick?.reasons?.includes('Matches your interest in Music') && jazzPick?.reasons?.includes('In Testville'), jazzPick?.reasons ?? forAttendee);
+        check('Events already registered for aren’t recommended', !forAttendee?.events?.some((e: any) => e.id === paidEventId));
+        const forOrganizer = (await call('GET', '/api/events/recommended?limit=20', organizer)).body?.data;
+        check('Organizers aren’t recommended their own events', !forOrganizer?.events?.some((e: any) => createdEventIds.includes(e.id)), forOrganizer?.basis);
+        if (originalPrefs?.interests?.length) {
+            await call('POST', '/api/user/preferences', attendee, {
+                interests: originalPrefs.interests, location: originalPrefs.location,
+                notificationSettings: originalPrefs.notificationSettings, privacySettings: originalPrefs.privacySettings,
+            });
+        } else {
+            await call('DELETE', '/api/user/preferences', attendee);
+        }
+
         console.log('\nDeletion');
         check('Attendee cannot delete (403)', (await call('DELETE', `/api/events/${freeEventId}`, attendee)).status === 403);
     } finally {
