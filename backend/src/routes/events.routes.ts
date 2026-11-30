@@ -9,6 +9,8 @@ import {
     getMyEvents
 } from '../controllers/events.controller';
 import { authenticateUser, optionalAuth } from '../middleware/auth.middleware';
+import { rateLimit } from '../middleware/rateLimit.middleware';
+import { checkInTicket, getCheckInSummary } from '../controllers/checkin.controller';
 import { uploadEventImage as uploadMiddleware } from '../middleware/upload.middleware';
 import {
     registerForEvent,
@@ -63,5 +65,12 @@ router.post('/:id/register', authenticateUser, registerForEvent);
 
 // DELETE /api/events/:id/register - Cancel registration (requires auth)
 router.delete('/:id/register', authenticateUser, cancelRegistration);
+
+// Venue check-in (organizer only)
+// GET  /api/events/:id/check-in - Counts and latest check-ins
+router.get('/:id/check-in', authenticateUser, getCheckInSummary);
+// POST /api/events/:id/check-in - Check in a ticket by QR code or ticket number
+// (rate limited to slow down guessing ticket numbers)
+router.post('/:id/check-in', authenticateUser, rateLimit({ windowMs: 60 * 1000, max: 120 }), checkInTicket);
 
 export default router;

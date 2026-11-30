@@ -83,7 +83,8 @@ function formatEventTime(date: Date | string): string {
 export async function sendRegistrationConfirmation(
     attendee: { name: string; email: string },
     event: any,
-    organizer: { name: string; email: string }
+    organizer: { name: string; email: string },
+    ticketNumber?: string
 ) {
     const eventUrl = `${APP_URL}/events/${event.id}`;
     const cancelUrl = `${APP_URL}/my-registrations`;
@@ -124,12 +125,12 @@ export async function sendRegistrationConfirmation(
                 Great news! You're all set for <strong style="color: white;">${esc(event.title)}</strong>.
             </p>
             
-            <h3 style="color: #00d4ff; margin: 20px 0 15px 0;">What's Next?</h3>
-            <ul style="color: rgba(255, 255, 255, 0.8); line-height: 1.8; margin: 0; padding-left: 20px;">
-                <li>Mark your calendar for ${formatEventDate(event.startTime)}</li>
-                <li>We'll send you a reminder 24 hours before the event</li>
-                <li>You can cancel anytime if plans change</li>
-            </ul>
+            <h3 style="color: #00d4ff; margin: 20px 0 15px 0;">Your ticket</h3>
+            ${ticketNumber ? `<p style="color: white; font-size: 22px; font-weight: bold; letter-spacing: 1px; margin: 0 0 10px 0;">${esc(ticketNumber)}</p>` : ''}
+            <p style="color: rgba(255, 255, 255, 0.8); line-height: 1.6; margin: 0;">
+                Open <strong style="color: white;">My tickets</strong> on Eventora to show the QR code at the entrance.
+                If plans change, you can cancel from the same page.
+            </p>
         </div>
 
         <!-- Organizer Info -->
@@ -152,7 +153,7 @@ export async function sendRegistrationConfirmation(
             <br>
             <a href="${cancelUrl}" 
                style="color: #999; font-size: 14px; text-decoration: none; display: inline-block; margin-top: 15px;">
-                Manage My Registrations
+                Open My tickets
             </a>
         </div>
 

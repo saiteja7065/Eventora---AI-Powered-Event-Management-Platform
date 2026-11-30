@@ -11,6 +11,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
+import { prisma } from '../lib/prisma';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -214,13 +215,55 @@ async function main() {
         const statsFree = myEvents.body?.data?.find((e: any) => e.id === freeEventId)?.stats;
         check('Dashboard RSVP count is real (1)', statsFree?.rsvps === 1, statsFree);
 
+        console.log('\nTickets & check-in');
+        const ticketNumberRe = /^EVT-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/;
+        const regTicket = reg.body?.data?.ticket;
+        check('Registering issues a ticket', ticketNumberRe.test(regTicket?.ticketNumber ?? '') && regTicket?.status === 'ACTIVE', regTicket && { ...regTicket, qrImage: regTicket.qrImage?.slice(0, 30) });
+        check('Ticket includes a QR image', typeof regTicket?.qrImage === 'string' && regTicket.qrImage.startsWith('data:image/png;base64,'));
+        const myTickets = await call('GET', '/api/events/my-registrations', attendee);
+        const listedTicket = myTickets.body?.data?.find((r: any) => r.event?.id === freeEventId)?.ticket;
+        check('My tickets returns the same ticket', listedTicket?.ticketNumber === regTicket?.ticketNumber);
+        const statusWithTicket = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
+        check('Registration status includes the ticket', statusWithTicket.body?.data?.ticket?.ticketNumber === regTicket?.ticketNumber);
+
+        const ticketNo = regTicket?.ticketNumber as string;
+        check('Attendee cannot check people in (403)', (await call('POST', `/api/events/${freeEventId}/check-in`, attendee, { code: ticketNo })).status === 403);
+        check('Garbage code rejected (400)', (await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: 'hello' })).body?.result === 'invalid_code');
+        check('Unknown ticket number (404)', (await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: 'EVT-2222-2222' })).body?.result === 'not_found');
+        check('Ticket for another event is refused', (await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: ticketNo })).body?.result === 'wrong_event');
+        const checkin = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo.toLowerCase().replace(/-/g, '') });
+        check('Check in by ticket number (any case, no dashes)', checkin.body?.result === 'checked_in' && checkin.body?.attendee?.email === process.env.TEST_ATTENDEE_EMAIL, checkin.body);
+        const again = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo });
+        check('Second scan says already checked in', again.status === 409 && again.body?.result === 'already_checked_in' && again.body?.attendee?.checkedInAt, again.body);
+        const summary = await call('GET', `/api/events/${freeEventId}/check-in`, organizer);
+        check('Check-in summary: 1 of 1', summary.body?.data?.checkedIn === 1 && summary.body?.data?.registered === 1 && summary.body?.data?.recent?.[0]?.ticketNumber === ticketNo, summary.body?.data);
+        const afterCheckIn = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
+        check('Used ticket shows as checked in, without QR', afterCheckIn.body?.data?.ticket?.status === 'USED' && afterCheckIn.body?.data?.ticket?.qrImage === null);
+        const attendeeList = await call('GET', `/api/events/${freeEventId}/attendees`, organizer);
+        check('Attendee list shows check-in', attendeeList.body?.data?.[0]?.ticket?.status === 'USED');
+
+        // Scan the real QR payload for the paid event (token read from the database)
+        const paidTicket = await prisma.ticket.findFirst({ where: { eventId: paidEventId }, select: { qrCode: true } });
+        const qrScan = await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: `eventora:ticket:${paidTicket?.qrCode}` });
+        check('Check in by scanned QR payload', qrScan.body?.result === 'checked_in', qrScan.body);
+
         const cancel = await call('DELETE', `/api/events/${freeEventId}/register`, attendee);
         check('Cancel registration', cancel.status === 200, cancel.body);
         check('Cancelling twice → 404', (await call('DELETE', `/api/events/${freeEventId}/register`, attendee)).status === 404);
+        const usedScan = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo });
+        check('A used ticket keeps its attendance record after cancelling', usedScan.body?.result === 'already_checked_in', usedScan.body);
         const status3 = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
         check('Count back to 0 after cancel', status3.body?.data?.confirmedCount === 0 && status3.body?.data?.isRegistered === false, status3.body);
         const rereg = await call('POST', `/api/events/${freeEventId}/register`, attendee);
         check('Re-register after cancel', rereg.status === 200 || rereg.status === 201, rereg.body);
+        check('Re-registering gives a fresh, usable ticket', rereg.body?.data?.ticket?.status === 'ACTIVE' && Boolean(rereg.body?.data?.ticket?.qrImage), rereg.body?.data?.ticket?.status);
+
+        // An unused ticket stops working once the registration is cancelled
+        await call('DELETE', `/api/events/${freeEventId}/register`, attendee);
+        const cancelledScan = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo });
+        check('Cancelled ticket is refused at the door', cancelledScan.body?.result === 'cancelled', cancelledScan.body);
+        const myAfterCancel = await call('GET', '/api/events/my-registrations', attendee);
+        check('Cancelled ticket leaves My tickets', !myAfterCancel.body?.data?.some((r: any) => r.event?.id === freeEventId));
 
         console.log('\nDeletion');
         check('Attendee cannot delete (403)', (await call('DELETE', `/api/events/${freeEventId}`, attendee)).status === 403);
@@ -241,7 +284,7 @@ async function main() {
     }
 }
 
-main().catch((error) => {
+main().finally(() => prisma.$disconnect()).catch((error) => {
     console.error(error);
     process.exitCode = 1;
 });
