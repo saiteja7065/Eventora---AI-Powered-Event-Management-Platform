@@ -113,7 +113,7 @@ async function main() {
 
         console.log('\nCreate events (organizer)');
         const cover = gen?.coverImages?.[0]
-            ? { url: gen.coverImages[0].url, alt: gen.coverImages[0].alt, photographer: gen.coverImages[0].photographer, source: 'unsplash' }
+            ? { url: gen.coverImages[0].url, alt: gen.coverImages[0].alt, photographer: gen.coverImages[0].photographer, photographerUrl: gen.coverImages[0].photographerUrl, downloadUrl: gen.coverImages[0].downloadUrl, source: 'unsplash' }
             : { url: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87', alt: 'Event', source: 'unsplash' };
         const aiEvent = await call('POST', '/api/events', organizer, {
             title: gen?.title ?? 'AI Meetup',
@@ -161,6 +161,11 @@ async function main() {
         const paidEventId = manual.body?.data?.id;
         if (paidEventId) createdEventIds.push(paidEventId);
 
+        const ssrf = await call('POST', '/api/events', organizer, {
+            ...manual.body?.data, id: undefined, creatorId: undefined, status: undefined, createdAt: undefined, updatedAt: undefined, timezone: undefined,
+            coverImage: { url: 'https://images.unsplash.com/x', source: 'unsplash', downloadUrl: 'http://169.254.169.254/latest/meta-data' },
+        });
+        check('Non-Unsplash download URL rejected (400)', ssrf.status === 400, ssrf.body);
         const invalid = await call('POST', '/api/events', organizer, { title: 'x' });
         check('Invalid event rejected (400)', invalid.status === 400, invalid.body);
         const backwards = await call('POST', '/api/events', organizer, { ...manual.body?.data, id: undefined, creatorId: undefined, status: undefined, createdAt: undefined, updatedAt: undefined, timezone: undefined, endTime: inDays(19) });

@@ -143,6 +143,7 @@ export default function CreateEventPage() {
                     alt: selectedImage.alt,
                     photographer: selectedImage.photographer,
                     photographerUrl: selectedImage.photographerUrl,
+                    downloadUrl: selectedImage.downloadUrl,
                     source: 'unsplash',
                 };
             }
@@ -488,7 +489,7 @@ export default function CreateEventPage() {
                                                     </div>
                                                 )}
                                                 <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-2">
-                                                    <p className="text-xs text-white/80">Photo by {image.photographer}</p>
+                                                    <p className="text-xs text-white/90">{image.photographer} on Unsplash</p>
                                                 </div>
                                             </button>
                                         ))}

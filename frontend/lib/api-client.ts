@@ -37,6 +37,7 @@ export interface GeneratedEventResponse {
             photographer: string;
             photographerUrl: string;
             alt: string;
+            downloadUrl?: string;
         }>;
     };
     error?: string;
@@ -51,6 +52,7 @@ export interface CreateEventRequest {
         alt: string;
         photographer?: string;
         photographerUrl?: string;
+        downloadUrl?: string;
         source: 'unsplash' | 'upload' | 'huggingface-sdxl';
     };
     locationType: 'physical' | 'virtual' | 'hybrid';

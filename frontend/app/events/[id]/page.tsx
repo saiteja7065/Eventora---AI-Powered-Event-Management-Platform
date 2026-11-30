@@ -221,6 +221,32 @@ export default function EventDetailPage() {
                                 />
                             )}
                         </div>
+                        {event.coverImage?.source === 'unsplash' && event.coverImage.photographer && (
+                            <p className="mt-2 text-sm text-slate">
+                                Photo by{' '}
+                                {event.coverImage.photographerUrl ? (
+                                    <a
+                                        href={`${event.coverImage.photographerUrl}?utm_source=eventora&utm_medium=referral`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="underline underline-offset-2 hover:text-ink"
+                                    >
+                                        {event.coverImage.photographer}
+                                    </a>
+                                ) : (
+                                    event.coverImage.photographer
+                                )}{' '}
+                                on{' '}
+                                <a
+                                    href="https://unsplash.com/?utm_source=eventora&utm_medium=referral"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline underline-offset-2 hover:text-ink"
+                                >
+                                    Unsplash
+                                </a>
+                            </p>
+                        )}
 
                         <div className="flex flex-wrap gap-1.5 mt-7">
                             {event.categories.map((category) => (

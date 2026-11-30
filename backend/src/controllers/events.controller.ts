@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { trackImageDownload } from '../services/unsplash.service';
 import {
     createEventSchema,
     updateEventSchema,
@@ -12,6 +13,13 @@ import {
 /**
  * Events Controller — CRUD for events
  */
+
+/** Unsplash API guidelines: tell Unsplash when one of its photos is chosen. */
+function notifyUnsplashIfUsed(cover?: { source: string; downloadUrl?: string }) {
+    if (cover?.source === 'unsplash' && cover.downloadUrl) {
+        trackImageDownload(cover.downloadUrl).catch(() => {});
+    }
+}
 
 /** Public-safe organizer fields (no email). */
 const creatorSelect = { select: { id: true, name: true, avatar: true } } as const;
@@ -46,6 +54,7 @@ export async function createEvent(req: Request, res: Response) {
 
     try {
         const { coordinates, ...data } = parsed.data;
+        notifyUnsplashIfUsed(data.coverImage);
         const event = await prisma.event.create({
             data: {
                 ...data,
@@ -202,6 +211,9 @@ export async function updateEvent(req: Request, res: Response) {
         }
 
         const { coordinates, ...data } = parsed.data;
+        if (data.coverImage && data.coverImage.url !== (existing.coverImage as { url?: string } | null)?.url) {
+            notifyUnsplashIfUsed(data.coverImage);
+        }
         const updatedEvent = await prisma.event.update({
             where: { id },
             data: {

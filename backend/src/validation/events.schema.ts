@@ -13,6 +13,12 @@ const coverImageSchema = z.object({
     alt: z.string().max(500).default(''),
     photographer: z.string().max(200).optional(),
     photographerUrl: z.string().max(500).optional(),
+    /** Unsplash download_location; must point at api.unsplash.com (we call it with our key) */
+    downloadUrl: z
+        .string()
+        .url()
+        .refine((u) => u.startsWith('https://api.unsplash.com/'), 'Invalid Unsplash download URL')
+        .optional(),
     source: z.enum(['unsplash', 'upload', 'huggingface-sdxl']),
 });
 
