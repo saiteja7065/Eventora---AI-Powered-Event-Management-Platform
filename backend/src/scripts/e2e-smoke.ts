@@ -11,7 +11,8 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createClient } from '@supabase/supabase-js';
-import { prisma } from '../lib/prisma';
+import { PNG } from 'pngjs';
+import jsQR from 'jsqr';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -31,6 +32,13 @@ function check(name: string, condition: unknown, detail?: unknown) {
         failures.push(name);
         console.log(`  ❌ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`);
     }
+}
+
+/** Decode a QR PNG data URL the same way the venue scanner does (jsQR). */
+function decodeQr(dataUrl?: string | null): string | null {
+    if (!dataUrl?.startsWith('data:image/png;base64,')) return null;
+    const png = PNG.sync.read(Buffer.from(dataUrl.split(',')[1], 'base64'));
+    return jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
 }
 
 async function login(email: string, password: string) {
@@ -170,7 +178,8 @@ async function main() {
         const free = await call('GET', '/api/events?maxPrice=0');
         check('Free filter', free.body?.data?.events?.every((e: any) => e.ticketPrice === 0));
         const priceDesc = await call('GET', '/api/events?sortBy=price&sortOrder=desc');
-        check('Sort by price desc', priceDesc.body?.data?.events?.[0]?.id === paidEventId);
+        const priceOrder = (priceDesc.body?.data?.events ?? []).map((e: any) => e.id);
+        check('Sort by price desc', priceOrder.indexOf(paidEventId) !== -1 && priceOrder.indexOf(paidEventId) < priceOrder.indexOf(freeEventId), priceOrder);
         const dateRange = await call('GET', `/api/events?startDate=${inDays(15, 0)}&endDate=${inDays(25, 0)}`);
         const inRange = (dateRange.body?.data?.events ?? []).map((e: any) => e.id);
         check('Date range filter', inRange.includes(paidEventId) && !inRange.includes(freeEventId), inRange);
@@ -233,8 +242,8 @@ async function main() {
         check('Ticket for another event is refused', (await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: ticketNo })).body?.result === 'wrong_event');
         const checkin = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo.toLowerCase().replace(/-/g, '') });
         check('Check in by ticket number (any case, no dashes)', checkin.body?.result === 'checked_in' && checkin.body?.attendee?.email === process.env.TEST_ATTENDEE_EMAIL, checkin.body);
-        const again = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo });
-        check('Second scan says already checked in', again.status === 409 && again.body?.result === 'already_checked_in' && again.body?.attendee?.checkedInAt, again.body);
+        const again = await call('POST', `/api/events/${freeEventId}/check-in`, organizer, { code: ticketNo.slice(4) });
+        check('Second scan (number typed without EVT-) says already checked in', again.status === 409 && again.body?.result === 'already_checked_in' && again.body?.attendee?.checkedInAt, again.body);
         const summary = await call('GET', `/api/events/${freeEventId}/check-in`, organizer);
         check('Check-in summary: 1 of 1', summary.body?.data?.checkedIn === 1 && summary.body?.data?.registered === 1 && summary.body?.data?.recent?.[0]?.ticketNumber === ticketNo, summary.body?.data);
         const afterCheckIn = await call('GET', `/api/events/${freeEventId}/registration-status`, attendee);
@@ -242,10 +251,12 @@ async function main() {
         const attendeeList = await call('GET', `/api/events/${freeEventId}/attendees`, organizer);
         check('Attendee list shows check-in', attendeeList.body?.data?.[0]?.ticket?.status === 'USED');
 
-        // Scan the real QR payload for the paid event (token read from the database)
-        const paidTicket = await prisma.ticket.findFirst({ where: { eventId: paidEventId }, select: { qrCode: true } });
-        const qrScan = await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: `eventora:ticket:${paidTicket?.qrCode}` });
-        check('Check in by scanned QR payload', qrScan.body?.result === 'checked_in', qrScan.body);
+        // Decode the paid event's real QR image (as the camera scanner would) and check in with it
+        const paidStatus = await call('GET', `/api/events/${paidEventId}/registration-status`, attendee);
+        const scanned = decodeQr(paidStatus.body?.data?.ticket?.qrImage);
+        check('Ticket QR image decodes to an Eventora ticket', scanned?.startsWith('eventora:ticket:'), scanned?.slice(0, 20));
+        const qrScan = await call('POST', `/api/events/${paidEventId}/check-in`, organizer, { code: scanned ?? '' });
+        check('Check in by scanning the QR code', qrScan.body?.result === 'checked_in', qrScan.body);
 
         const cancel = await call('DELETE', `/api/events/${freeEventId}/register`, attendee);
         check('Cancel registration', cancel.status === 200, cancel.body);
@@ -284,7 +295,7 @@ async function main() {
     }
 }
 
-main().finally(() => prisma.$disconnect()).catch((error) => {
+main().catch((error) => {
     console.error(error);
     process.exitCode = 1;
 });

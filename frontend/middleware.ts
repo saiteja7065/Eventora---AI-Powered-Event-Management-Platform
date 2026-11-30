@@ -7,6 +7,7 @@ const PROTECTED_ROUTES = [
     /^\/dashboard(\/|$)/,
     /^\/events\/create(\/|$)/,
     /^\/events\/[^/]+\/edit(\/|$)/,
+    /^\/events\/[^/]+\/check-in(\/|$)/,
     /^\/my-registrations(\/|$)/,
     /^\/onboarding(\/|$)/,
 ];
@@ -35,6 +36,7 @@ export const config = {
         '/dashboard/:path*',
         '/events/create',
         '/events/:id/edit',
+        '/events/:id/check-in',
         '/my-registrations/:path*',
         '/onboarding/:path*',
         '/login',

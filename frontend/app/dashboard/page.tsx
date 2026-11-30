@@ -172,6 +172,7 @@ export default function DashboardPage() {
                                                 </div>
                                             ) : (
                                                 <div className="flex justify-end gap-1">
+                                                    <Link href={`/events/${event.id}/check-in`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Check in</Link>
                                                     <Link href={`/events/${event.id}/edit`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Edit</Link>
                                                     <button type="button" onClick={() => setConfirmDeleteId(event.id)} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold text-danger hover:bg-red-50">
                                                         Delete

@@ -730,3 +730,74 @@ export async function getRegistrationStatus(
         };
     }
 }
+
+// ==========================================
+// Tickets & check-in
+// ==========================================
+
+export interface TicketInfo {
+    ticketNumber: string;
+    status: 'ACTIVE' | 'USED' | 'CANCELLED' | 'EXPIRED';
+    checkedInAt: string | null;
+    /** PNG data URL; null once the ticket has been used */
+    qrImage: string | null;
+}
+
+export type CheckInResult =
+    | 'checked_in'
+    | 'already_checked_in'
+    | 'cancelled'
+    | 'wrong_event'
+    | 'not_found'
+    | 'invalid_code'
+    | 'error';
+
+export interface CheckInResponse {
+    success: boolean;
+    result: CheckInResult;
+    error?: string;
+    attendee?: { name: string; email: string; ticketNumber: string; checkedInAt?: string | null };
+}
+
+export interface CheckInSummary {
+    event: { id: string; title: string; startTime: string; endTime: string };
+    registered: number;
+    checkedIn: number;
+    recent: { attendeeName: string; ticketNumber: string; checkedInAt: string }[];
+}
+
+/** Check in a ticket by its scanned QR text or ticket number (organizer only). */
+export async function checkInTicket(eventId: string, code: string): Promise<CheckInResponse> {
+    try {
+        const token = await getAuthToken();
+        if (!token) return { success: false, result: 'error', error: 'Your session expired. Sign in again.' };
+
+        const response = await fetch(`${API_URL}/api/events/${eventId}/check-in`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ code }),
+        });
+        const data = await response.json();
+        return { success: response.ok, result: data.result ?? (response.ok ? 'checked_in' : 'error'), error: data.error, attendee: data.attendee };
+    } catch {
+        return { success: false, result: 'error', error: 'Couldn’t reach the server. Check the connection.' };
+    }
+}
+
+/** Counts and latest check-ins for an event (organizer only). */
+export async function getCheckInSummary(eventId: string): Promise<{ success: boolean; data?: CheckInSummary; error?: string }> {
+    try {
+        const token = await getAuthToken();
+        if (!token) return { success: false, error: 'Authentication required' };
+
+        const response = await fetch(`${API_URL}/api/events/${eventId}/check-in`, {
+            headers: { 'Authorization': `Bearer ${token}` },
+            cache: 'no-store',
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Couldn’t load check-in details');
+        return { success: true, data: data.data };
+    } catch (error: any) {
+        return { success: false, error: error.message };
+    }
+}

@@ -43,6 +43,9 @@ export function parseScannedCode(raw: string): { token: string } | { ticketNumbe
     const upper = value.toUpperCase().replace(/\s+/g, '');
     if (TICKET_NUMBER_RE.test(upper)) return { ticketNumber: upper };
     if (/^EVT[2-9A-HJ-NP-Z]{8}$/.test(upper)) return { ticketNumber: `EVT-${upper.slice(3, 7)}-${upper.slice(7)}` };
+    // Staff often type just the 8 characters printed after "EVT-"
+    const bare = upper.replace(/-/g, '');
+    if (/^[2-9A-HJ-NP-Z]{8}$/.test(bare)) return { ticketNumber: `EVT-${bare.slice(0, 4)}-${bare.slice(4)}` };
     if (/^[A-Za-z0-9_-]{32}$/.test(value)) return { token: value };
     return null;
 }

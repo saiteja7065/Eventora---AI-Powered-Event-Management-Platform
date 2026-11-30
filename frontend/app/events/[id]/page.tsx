@@ -4,13 +4,14 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, Users, Globe, Share2, Loader2, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Users, Globe, Share2, Loader2, CheckCircle, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/layout/AppHeader';
 import { getEventById, registerForEvent, cancelRegistration, getRegistrationStatus, getEventAttendees } from '@/lib/api-client';
 import type { Event } from '@/types/event';
 import { useAuth } from '@/lib/auth-context';
 import AttendeesModal from '@/components/AttendeesModal';
+import TicketModal from '@/components/TicketModal';
 import { getCategoryLabel } from '@/lib/categories';
 
 export default function EventDetailPage() {
@@ -29,6 +30,7 @@ export default function EventDetailPage() {
     const [registrationMessage, setRegistrationMessage] = useState('');
     const [confirmingCancel, setConfirmingCancel] = useState(false);
     const [linkCopied, setLinkCopied] = useState(false);
+    const [showTicket, setShowTicket] = useState(false);
 
     // Attendees modal state
     const [showAttendeesModal, setShowAttendeesModal] = useState(false);
@@ -320,7 +322,11 @@ export default function EventDetailPage() {
 
                                 {isOrganizer ? (
                                     <div className="flex flex-col gap-2.5">
-                                        <Button onClick={handleViewAttendees}>
+                                        <Button onClick={() => router.push(`/events/${eventId}/check-in`)}>
+                                            <ScanLine className="w-4 h-4" />
+                                            Check in attendees
+                                        </Button>
+                                        <Button variant="outline" onClick={handleViewAttendees}>
                                             <Users className="w-4 h-4" />
                                             View attendees ({confirmed})
                                         </Button>
@@ -330,9 +336,16 @@ export default function EventDetailPage() {
                                     <div className="flex flex-col gap-3">
                                         <p className="flex items-center gap-2 text-leaf font-bold text-lg">
                                             <CheckCircle aria-hidden="true" className="w-5 h-5" />
-                                            You’re registered
+                                            {registrationStatus?.ticket?.status === 'USED' ? 'You’re checked in' : 'You’re registered'}
                                         </p>
-                                        <Link href="/my-registrations" className="font-semibold underline underline-offset-2">View in My tickets</Link>
+                                        {registrationStatus?.ticket && (
+                                            <>
+                                                <p className="text-sm text-slate">
+                                                    Ticket <span className="font-semibold text-ink tabular">{registrationStatus.ticket.ticketNumber}</span>
+                                                </p>
+                                                <Button size="lg" onClick={() => setShowTicket(true)}>Show ticket</Button>
+                                            </>
+                                        )}
                                         {confirmingCancel ? (
                                             <div className="rounded-lg border border-line p-3">
                                                 <p className="text-sm mb-3">Cancel your registration? Your spot goes to someone else.</p>
@@ -370,6 +383,16 @@ export default function EventDetailPage() {
                     </aside>
                 </div>
             </main>
+
+            {registrationStatus?.ticket && (
+                <TicketModal
+                    open={showTicket}
+                    onClose={() => setShowTicket(false)}
+                    ticket={registrationStatus.ticket}
+                    event={event}
+                    attendeeName={user?.user_metadata?.name}
+                />
+            )}
 
             <AttendeesModal
                 isOpen={showAttendeesModal}

@@ -8,6 +8,7 @@ import { Card } from './ui/card';
 interface Attendee {
     id: string;
     registeredAt: string;
+    ticket?: { ticketNumber: string; status: string; checkedInAt: string | null } | null;
     user: {
         id: string;
         name: string;
@@ -54,11 +55,13 @@ export default function AttendeesModal({
     // Export to CSV
     const handleExportCSV = () => {
         const csvContent = [
-            ['Name', 'Email', 'Registration Date'],
+            ['Name', 'Email', 'Registered', 'Ticket', 'Checked in'],
             ...attendees.map(a => [
                 a.user.name,
                 a.user.email,
-                new Date(a.registeredAt).toLocaleDateString()
+                new Date(a.registeredAt).toLocaleString(),
+                a.ticket?.ticketNumber ?? '',
+                a.ticket?.checkedInAt ? new Date(a.ticket.checkedInAt).toLocaleString() : ''
             ])
         ].map(row => row.map(csvCell).join(',')).join('\r\n');
 
@@ -227,6 +230,11 @@ export default function AttendeesModal({
                                                                     <Calendar className="w-3 h-3" />
                                                                     <span>{formatDate(attendee.registeredAt)}</span>
                                                                 </div>
+                                                                {attendee.ticket?.status === 'USED' ? (
+                                                                    <span className="mt-1 inline-block text-xs font-semibold text-leaf">Checked in</span>
+                                                                ) : attendee.ticket ? (
+                                                                    <span className="mt-1 inline-block text-xs text-slate tabular">{attendee.ticket.ticketNumber}</span>
+                                                                ) : null}
                                                             </div>
                                                         </div>
                                                     </Card>

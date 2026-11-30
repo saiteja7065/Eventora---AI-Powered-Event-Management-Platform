@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Clock, Globe, Loader2, MapPin } from 'lucide-react';
+import { CheckCircle, Clock, Globe, Loader2, MapPin } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/layout/AppHeader';
-import { cancelRegistration, getMyRegistrations } from '@/lib/api-client';
+import { cancelRegistration, getMyRegistrations, type TicketInfo } from '@/lib/api-client';
+import TicketModal from '@/components/TicketModal';
 import { formatTimeRange } from '@/lib/utils';
 
 interface RegistrationEvent {
@@ -26,6 +27,7 @@ interface Registration {
     id: string;
     registeredAt: string;
     event: RegistrationEvent;
+    ticket: TicketInfo | null;
 }
 
 export default function MyTicketsPage() {
@@ -37,6 +39,8 @@ export default function MyTicketsPage() {
     const [error, setError] = useState('');
     const [confirmingId, setConfirmingId] = useState<string | null>(null);
     const [cancellingId, setCancellingId] = useState<string | null>(null);
+    const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+    const openRegistration = registrations.find((r) => r.id === openTicketId);
 
     useEffect(() => {
         if (authLoading) return;
@@ -109,9 +113,16 @@ export default function MyTicketsPage() {
                             : <MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />}
                         <span className="truncate">{place}</span>
                     </p>
-                    <p className="text-sm text-slate">
-                        Registered {new Date(registration.registeredAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </p>
+                    {registration.ticket && (
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate">
+                            <span>Ticket <span className="font-semibold text-ink tabular">{registration.ticket.ticketNumber}</span></span>
+                            {registration.ticket.status === 'USED' && (
+                                <span className="inline-flex items-center gap-1 text-leaf font-semibold">
+                                    <CheckCircle aria-hidden="true" className="w-4 h-4" /> Checked in
+                                </span>
+                            )}
+                        </p>
+                    )}
 
                     {!isPast && (
                         confirmingId === event.id ? (
@@ -124,6 +135,11 @@ export default function MyTicketsPage() {
                             </div>
                         ) : (
                             <div className="mt-2 flex flex-wrap gap-2">
+                                {registration.ticket && (
+                                    <Button size="sm" onClick={() => setOpenTicketId(registration.id)}>
+                                        Show ticket
+                                    </Button>
+                                )}
                                 <Link href={`/events/${event.id}`} className="inline-flex items-center h-9 px-3 rounded-lg border border-line text-sm font-semibold hover:bg-mist">
                                     View event
                                 </Link>
@@ -184,6 +200,16 @@ export default function MyTicketsPage() {
                     </>
                 )}
             </main>
+
+            {openRegistration?.ticket && (
+                <TicketModal
+                    open
+                    onClose={() => setOpenTicketId(null)}
+                    ticket={openRegistration.ticket}
+                    event={openRegistration.event}
+                    attendeeName={user?.user_metadata?.name}
+                />
+            )}
         </div>
     );
 }
