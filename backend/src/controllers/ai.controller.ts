@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { generateEventFromPrompt, AIGenerationError } from '../services/ai.service';
-import { generateEventBanner } from '../services/banner.service';
-import { searchEventImages } from '../services/unsplash.service';
-import { formatZodError } from '../validation/events.schema';
+import { generateEventFromPrompt, AIGenerationError } from '../services/ai.service.js';
+import { generateEventBanner } from '../services/banner.service.js';
+import { searchEventImages } from '../services/unsplash.service.js';
+import { formatZodError } from '../validation/events.schema.js';
 
 const generateEventSchema = z.object({
     prompt: z

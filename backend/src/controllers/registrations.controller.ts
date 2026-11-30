@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma';
+import { prisma } from '../lib/prisma.js';
 import { waitUntil } from '@vercel/functions';
-import { issueTicket, presentTicket } from '../services/ticket.service';
-import { sendRegistrationConfirmation, sendOrganizerNotification, sendCancellationConfirmation } from '../services/email.service';
+import { issueTicket, presentTicket } from '../services/ticket.service.js';
+import { sendRegistrationConfirmation, sendOrganizerNotification, sendCancellationConfirmation } from '../services/email.service.js';
 
 /** Error with an HTTP status, thrown inside transactions to abort them. */
 class HttpError extends Error {

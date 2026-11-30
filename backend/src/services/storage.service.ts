@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
-import { supabaseAdmin } from '../config/supabase';
-import { env } from '../config/env';
+import { supabaseAdmin } from '../config/supabase.js';
+import { env } from '../config/env.js';
 
 /**
  * Event images live in Supabase Storage (a public bucket), so uploads survive

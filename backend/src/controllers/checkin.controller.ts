@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
-import { parseScannedCode } from '../services/ticket.service';
+import { prisma } from '../lib/prisma.js';
+import { parseScannedCode } from '../services/ticket.service.js';
 
 /**
  * Venue check-in (organizer only).

@@ -7,3 +7,7 @@ dist
 
 # User uploads (runtime data)
 uploads/
+
+# Local Vercel build simulation
+.vercel-sim/
+.vercel/

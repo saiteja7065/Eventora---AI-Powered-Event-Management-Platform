@@ -7,7 +7,7 @@
  *         npm run db:normalize-categories --workspace=backend -- --apply (write changes)
  */
 import { normalizeCategories } from '@eventora/shared';
-import { prisma } from '../lib/prisma';
+import { prisma } from '../lib/prisma.js';
 
 const apply = process.argv.includes('--apply');
 

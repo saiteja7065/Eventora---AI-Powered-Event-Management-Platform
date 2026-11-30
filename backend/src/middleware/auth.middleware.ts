@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import type { User } from '@supabase/supabase-js';
-import { supabaseAdmin } from '../config/supabase';
-import { prisma } from '../lib/prisma';
+import { supabaseAdmin } from '../config/supabase.js';
+import { prisma } from '../lib/prisma.js';
 
 /**
  * Authentication middleware

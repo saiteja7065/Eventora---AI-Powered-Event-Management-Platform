@@ -7,18 +7,18 @@ import {
     updateEvent,
     deleteEvent,
     getMyEvents
-} from '../controllers/events.controller';
-import { authenticateUser, optionalAuth } from '../middleware/auth.middleware';
-import { rateLimit } from '../middleware/rateLimit.middleware';
-import { checkInTicket, getCheckInSummary } from '../controllers/checkin.controller';
-import { uploadEventImage as uploadMiddleware } from '../middleware/upload.middleware';
+} from '../controllers/events.controller.js';
+import { authenticateUser, optionalAuth } from '../middleware/auth.middleware.js';
+import { rateLimit } from '../middleware/rateLimit.middleware.js';
+import { checkInTicket, getCheckInSummary } from '../controllers/checkin.controller.js';
+import { uploadEventImage as uploadMiddleware } from '../middleware/upload.middleware.js';
 import {
     registerForEvent,
     cancelRegistration,
     getEventAttendees,
     getMyRegistrations,
     getRegistrationStatus
-} from '../controllers/registrations.controller';
+} from '../controllers/registrations.controller.js';
 
 const router = Router();
 

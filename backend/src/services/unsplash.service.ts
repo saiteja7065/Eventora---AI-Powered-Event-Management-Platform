@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { env } from '../config/env';
+import { env } from '../config/env.js';
 
 /**
  * Unsplash image search for event cover photos.

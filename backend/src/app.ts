@@ -1,12 +1,12 @@
 // Must be the first import: loads backend/.env (locally) before anything reads config
-import { env } from './config/env';
+import { env } from './config/env.js';
 
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import aiRoutes from './routes/ai.routes';
-import eventsRoutes from './routes/events.routes';
-import userPreferencesRoutes from './routes/userPreferences.routes';
+import aiRoutes from './routes/ai.routes.js';
+import eventsRoutes from './routes/events.routes.js';
+import userPreferencesRoutes from './routes/userPreferences.routes.js';
 
 /** The Express app. Started by index.ts locally; imported directly by Vercel. */
 const app = express();

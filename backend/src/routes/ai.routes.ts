@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { generateEvent } from '../controllers/ai.controller';
-import { authenticateUser } from '../middleware/auth.middleware';
-import { rateLimit } from '../middleware/rateLimit.middleware';
+import { generateEvent } from '../controllers/ai.controller.js';
+import { authenticateUser } from '../middleware/auth.middleware.js';
+import { rateLimit } from '../middleware/rateLimit.middleware.js';
 
 const router = Router();
 

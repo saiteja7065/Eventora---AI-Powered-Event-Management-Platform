@@ -1,8 +1,8 @@
 import { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma';
-import { trackImageDownload } from '../services/unsplash.service';
-import { storeEventImage, removeEventImage, UploadError } from '../services/storage.service';
+import { prisma } from '../lib/prisma.js';
+import { trackImageDownload } from '../services/unsplash.service.js';
+import { storeEventImage, removeEventImage, UploadError } from '../services/storage.service.js';
 import { waitUntil } from '@vercel/functions';
 import {
     createEventSchema,
@@ -10,7 +10,7 @@ import {
     listEventsQuerySchema,
     myEventsQuerySchema,
     formatZodError,
-} from '../validation/events.schema';
+} from '../validation/events.schema.js';
 
 /**
  * Events Controller — CRUD for events

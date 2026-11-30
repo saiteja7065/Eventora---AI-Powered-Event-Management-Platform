@@ -1,7 +1,7 @@
 import Groq from 'groq-sdk';
 import { z } from 'zod';
 import { CATEGORIES, normalizeCategories, type CategoryId } from '@eventora/shared';
-import { env } from '../config/env';
+import { env } from '../config/env.js';
 
 /**
  * AI event generation using Groq (OpenAI-compatible, very low latency).

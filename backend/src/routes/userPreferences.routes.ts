@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { authenticateUser } from '../middleware/auth.middleware';
+import { authenticateUser } from '../middleware/auth.middleware.js';
 import {
     createOrUpdatePreferences,
     getUserPreferences,
     deleteUserPreferences
-} from '../controllers/userPreferences.controller';
+} from '../controllers/userPreferences.controller.js';
 
 const router = Router();
 

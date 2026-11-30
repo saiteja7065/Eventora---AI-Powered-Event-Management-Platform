@@ -1,4 +1,4 @@
-import { env } from '../config/env';
+import { env } from '../config/env.js';
 
 /**
  * AI banner generation with HuggingFace Stable Diffusion XL.
