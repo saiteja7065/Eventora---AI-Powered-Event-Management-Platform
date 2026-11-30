@@ -1,237 +1,191 @@
 'use client';
 
 import { useAuth } from '@/lib/auth-context';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Sparkles, Plus, Calendar, Users, BarChart3, LogOut, Search } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getMyEvents } from '@/lib/api-client';
+import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import AppHeader from '@/components/layout/AppHeader';
+import { deleteEvent, getMyEvents } from '@/lib/api-client';
 import type { MyEvent } from '@/types/event';
-import DashboardEventCard from '@/components/DashboardEventCard';
+
+type StatusFilter = 'all' | 'PUBLISHED' | 'DRAFT';
+
+const STATUS_LABEL: Record<string, string> = {
+    PUBLISHED: 'Published',
+    DRAFT: 'Draft',
+    CANCELLED: 'Cancelled',
+    COMPLETED: 'Completed',
+};
+
+function formatDate(value: string | Date) {
+    return new Date(value).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatTime(value: string | Date) {
+    return new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
 
 export default function DashboardPage() {
-    const { user, signOut, loading } = useAuth();
-    const router = useRouter();
-
-    // My Events state
+    const { user } = useAuth();
     const [myEvents, setMyEvents] = useState<MyEvent[]>([]);
-    const [eventsLoading, setEventsLoading] = useState(true);
-    const [filter, setFilter] = useState<'all' | 'PUBLISHED' | 'DRAFT'>('all');
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [filter, setFilter] = useState<StatusFilter>('all');
+    const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
 
-    // Fetch user's events
+    const load = useCallback(async () => {
+        if (!user) return;
+        setLoading(true);
+        setError('');
+        const result = await getMyEvents(filter === 'all' ? undefined : filter);
+        if (result.success && result.data) setMyEvents(result.data);
+        else setError(result.error || 'Couldn’t load your events.');
+        setLoading(false);
+    }, [user?.id, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+
     useEffect(() => {
-        async function fetchMyEvents() {
-            if (!user) return;
+        load();
+    }, [load]);
 
-            setEventsLoading(true);
-            const result = await getMyEvents(filter === 'all' ? undefined : filter);
-            if (result.success && result.data) {
-                setMyEvents(result.data);
-            }
-            setEventsLoading(false);
+    const handleDelete = async (id: string) => {
+        setDeletingId(id);
+        const result = await deleteEvent(id);
+        setDeletingId(null);
+        setConfirmDeleteId(null);
+        if (result.success) {
+            setMyEvents((events) => events.filter((e) => e.id !== id));
+        } else {
+            setError(result.error || 'Couldn’t delete the event. Try again.');
         }
-
-        fetchMyEvents();
-    }, [user?.id, filter]); // Use user?.id instead of user to prevent infinite loop
-
-    if (loading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
-            </div>
-        );
-    }
-
-    const handleSignOut = async () => {
-        await signOut();
-        router.push('/');
     };
 
+    const upcoming = myEvents.filter((e) => e.stats.isUpcoming).length;
+    const registrations = myEvents.reduce((sum, e) => sum + (e.stats.rsvps || 0), 0);
+    const firstName = (user?.user_metadata?.name as string | undefined)?.split(' ')[0];
+
     return (
-        <div className="min-h-screen bg-bg-primary">
-            {/* Background */}
-            <div className="mesh-background" />
+        <div className="min-h-screen bg-page">
+            <AppHeader />
 
-            <div className="relative z-10">
-                {/* Header */}
-                <header className="border-b border-white/10 glass sticky top-0 z-50">
-                    <div className="container mx-auto px-4 py-4">
-                        <div className="flex items-center justify-between">
-                            <Link href="/" className="flex items-center gap-2">
-                                <div className="w-10 h-10 rounded-lg gradient-primary flex items-center justify-center">
-                                    <Sparkles className="w-6 h-6 text-white" />
-                                </div>
-                                <span className="text-2xl font-bold gradient-text">Eventora</span>
-                            </Link>
-
-                            <div className="flex items-center gap-4">
-                                <span className="text-sm text-text-secondary">
-                                    {user?.user_metadata?.name || user?.email}
-                                </span>
-                                <Button variant="ghost" size="sm" onClick={handleSignOut}>
-                                    <LogOut className="w-4 h-4 mr-2" />
-                                    Sign Out
-                                </Button>
-                            </div>
-                        </div>
+            <main className="max-w-[1200px] mx-auto px-6 pt-12 pb-20">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">My events</h1>
+                        <p className="mt-2 text-[17px] text-slate">
+                            {firstName ? `Hi ${firstName}. ` : ''}Events you’re hosting and how registrations are going.
+                        </p>
                     </div>
-                </header>
+                    <Link href="/events/create" className="inline-flex items-center h-11 px-5 rounded-lg bg-marigold text-ink font-semibold hover:bg-[#E3952A]">
+                        Create event
+                    </Link>
+                </div>
 
-                {/* Main Content */}
-                <main className="container mx-auto px-4 py-12">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                    >
-                        {/* Welcome Message */}
-                        <div className="mb-12">
-                            <h1 className="text-5xl font-bold mb-4">
-                                Welcome back, <span className="gradient-text">{user?.user_metadata?.name || 'Creator'}</span>! 👋
-                            </h1>
-                            <p className="text-xl text-text-secondary">
-                                Ready to create something extraordinary?
-                            </p>
-                        </div>
+                {/* Summary */}
+                <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
+                    <div>
+                        <dt className="text-sm text-slate">Events</dt>
+                        <dd className="text-[28px] font-bold tabular">{loading ? '–' : myEvents.length}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-sm text-slate">Upcoming</dt>
+                        <dd className="text-[28px] font-bold tabular">{loading ? '–' : upcoming}</dd>
+                    </div>
+                    <div>
+                        <dt className="text-sm text-slate">Registrations</dt>
+                        <dd className="text-[28px] font-bold tabular">{loading ? '–' : registrations}</dd>
+                    </div>
+                </dl>
 
-                        {/* Quick Actions */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-                            <Link href="/events/create">
-                                <Card variant="glass" className="p-6 cursor-pointer hover:scale-105 transition-transform group">
-                                    <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                                        <Plus className="w-6 h-6 text-white" />
-                                    </div>
-                                    <h3 className="text-lg font-semibold mb-2">Create Event</h3>
-                                    <p className="text-sm text-text-secondary">Use AI to generate your perfect event</p>
-                                </Card>
-                            </Link>
+                {/* Status filter */}
+                <div role="tablist" aria-label="Filter by status" className="mt-8 flex gap-1 border-b border-line">
+                    {(['all', 'PUBLISHED', 'DRAFT'] as StatusFilter[]).map((status) => (
+                        <button
+                            key={status}
+                            role="tab"
+                            type="button"
+                            aria-selected={filter === status}
+                            onClick={() => setFilter(status)}
+                            className={`px-4 h-11 -mb-px border-b-[3px] ${filter === status ? 'border-marigold font-semibold text-ink' : 'border-transparent text-slate hover:text-ink'}`}
+                        >
+                            {status === 'all' ? 'All' : STATUS_LABEL[status]}
+                        </button>
+                    ))}
+                </div>
 
-                            <Link href="/events/discover">
-                                <Card variant="glass" className="p-6 cursor-pointer hover:scale-105 transition-transform group">
-                                    <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                                        <Search className="w-6 h-6 text-white" />
-                                    </div>
-                                    <h3 className="text-lg font-semibold mb-2">Discover Events</h3>
-                                    <p className="text-sm text-text-secondary">Browse and search all events</p>
-                                </Card>
-                            </Link>
+                {error && <p role="alert" className="mt-6 rounded-lg bg-red-50 text-danger px-4 py-3">{error}</p>}
 
-
-                            <Link href="/my-registrations">
-                                <Card variant="glass" className="p-6 cursor-pointer hover:scale-105 transition-transform group">
-                                    <div className="w-12 h-12 rounded-lg bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                                        <Calendar className="w-6 h-6 text-white" />
-                                    </div>
-                                    <h3 className="text-lg font-semibold mb-2">My Registrations</h3>
-                                    <p className="text-sm text-text-secondary">View events you're attending</p>
-                                </Card>
-                            </Link>
-
-                            <Card variant="glass" className="p-6 cursor-pointer hover:scale-105 transition-transform group opacity-50">
-                                <div className="w-12 h-12 rounded-lg bg-white/10 flex items-center justify-center mb-4">
-                                    <BarChart3 className="w-6 h-6 text-white" />
-                                </div>
-                                <h3 className="text-lg font-semibold mb-2">Analytics</h3>
-                                <p className="text-sm text-text-secondary">Coming soon...</p>
-                            </Card>
-                        </div>
-
-                        {/* My Events Section */}
-                        <div className="mb-12">
-                            <div className="flex items-center justify-between mb-6">
-                                <h2 className="text-3xl font-bold">My Events</h2>
-
-                                {/* Filter Tabs */}
-                                <div className="flex gap-2">
-                                    {['all', 'PUBLISHED', 'DRAFT'].map(status => (
-                                        <Button
-                                            key={status}
-                                            variant={filter === status ? 'gradient' : 'ghost'}
-                                            size="sm"
-                                            onClick={() => setFilter(status as any)}
-                                        >
-                                            {status === 'all' ? 'All' : status.charAt(0) + status.slice(1).toLowerCase()}
-                                        </Button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Statistics Cards */}
-                            {myEvents.length > 0 && (
-                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                                    <Card variant="glass" className="p-4">
-                                        <p className="text-sm text-text-secondary">Total Events</p>
-                                        <p className="text-2xl font-bold">{myEvents.length}</p>
-                                    </Card>
-                                    <Card variant="glass" className="p-4">
-                                        <p className="text-sm text-text-secondary">Published</p>
-                                        <p className="text-2xl font-bold">
-                                            {myEvents.filter(e => e.status === 'PUBLISHED').length}
-                                        </p>
-                                    </Card>
-                                    <Card variant="glass" className="p-4">
-                                        <p className="text-sm text-text-secondary">Upcoming</p>
-                                        <p className="text-2xl font-bold">
-                                            {myEvents.filter(e => e.stats.isUpcoming).length}
-                                        </p>
-                                    </Card>
-                                    <Card variant="glass" className="p-4">
-                                        <p className="text-sm text-text-secondary">Draft</p>
-                                        <p className="text-2xl font-bold">
-                                            {myEvents.filter(e => e.status === 'DRAFT').length}
-                                        </p>
-                                    </Card>
-                                </div>
-                            )}
-
-                            {/* Events Grid or Empty State */}
-                            {eventsLoading ? (
-                                <div className="text-center py-12">
-                                    <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin mx-auto" />
-                                </div>
-                            ) : myEvents.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {myEvents.map(event => (
-                                        <DashboardEventCard
-                                            key={event.id}
-                                            event={event}
-                                            onDelete={async () => {
-                                                // Refresh events list after deletion
-                                                const result = await getMyEvents(filter === 'all' ? undefined : filter);
-                                                if (result.success && result.data) {
-                                                    setMyEvents(result.data);
-                                                }
-                                            }}
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <Card variant="glass" className="p-12 text-center">
-                                    <div className="max-w-md mx-auto">
-                                        <div className="w-20 h-20 rounded-full gradient-primary flex items-center justify-center mx-auto mb-6">
-                                            <Sparkles className="w-10 h-10 text-white" />
-                                        </div>
-                                        <h2 className="text-2xl font-bold mb-4">
-                                            No {filter !== 'all' ? filter.toLowerCase() : ''} events yet
-                                        </h2>
-                                        <p className="text-text-secondary mb-6">
-                                            Get started by creating your first AI-powered event!
-                                        </p>
-                                        <Link href="/events/create">
-                                            <Button variant="gradient" size="lg">
-                                                <Plus className="w-5 h-5 mr-2" />
-                                                Create Your First Event
-                                            </Button>
-                                        </Link>
-                                    </div>
-                                </Card>
-                            )}
-                        </div>
-                    </motion.div>
-                </main>
-            </div>
+                {loading ? (
+                    <div className="flex items-center gap-3 py-16 text-slate">
+                        <Loader2 className="w-5 h-5 animate-spin" /> Loading your events…
+                    </div>
+                ) : myEvents.length === 0 ? (
+                    <div className="mt-6 rounded-xl border border-line bg-white p-12 text-center">
+                        <h2 className="text-2xl font-bold mb-2">
+                            {filter === 'all' ? 'You haven’t created an event yet' : `No ${STATUS_LABEL[filter].toLowerCase()} events`}
+                        </h2>
+                        <p className="text-slate mb-6">Describe your event in one sentence and Eventora drafts the rest.</p>
+                        <Link href="/events/create" className="inline-flex items-center h-11 px-5 rounded-lg bg-marigold text-ink font-semibold hover:bg-[#E3952A]">
+                            Create event
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="mt-6 overflow-x-auto rounded-xl border border-line bg-white">
+                        <table className="w-full min-w-[760px] text-left">
+                            <thead>
+                                <tr className="border-b border-line text-sm text-slate">
+                                    <th scope="col" className="font-medium px-5 py-3">Event</th>
+                                    <th scope="col" className="font-medium px-5 py-3">Date</th>
+                                    <th scope="col" className="font-medium px-5 py-3">Registrations</th>
+                                    <th scope="col" className="font-medium px-5 py-3">Status</th>
+                                    <th scope="col" className="font-medium px-5 py-3"><span className="sr-only">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {myEvents.map((event) => (
+                                    <tr key={event.id} className="border-b border-line last:border-0 align-top">
+                                        <td className="px-5 py-4">
+                                            <Link href={`/events/${event.id}`} className="font-semibold text-ink hover:underline">{event.title}</Link>
+                                            <p className="text-sm text-slate">{event.city}, {event.country}</p>
+                                        </td>
+                                        <td className="px-5 py-4 tabular">
+                                            <p>{formatDate(event.startTime)}</p>
+                                            <p className="text-sm text-slate">{formatTime(event.startTime)}{event.stats.isPast ? ', ended' : ''}</p>
+                                        </td>
+                                        <td className="px-5 py-4 tabular">
+                                            {event.stats.rsvps}{event.capacity ? <span className="text-slate"> of {event.capacity}</span> : null}
+                                        </td>
+                                        <td className="px-5 py-4">
+                                            <span className={`inline-block text-sm rounded-full px-2.5 py-0.5 border ${event.status === 'PUBLISHED' ? 'border-green-200 bg-green-50 text-leaf' : 'border-line bg-mist text-slate'}`}>
+                                                {STATUS_LABEL[event.status] ?? event.status}
+                                            </span>
+                                        </td>
+                                        <td className="px-5 py-3">
+                                            {confirmDeleteId === event.id ? (
+                                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                                    <span className="text-sm">Delete this event?</span>
+                                                    <Button variant="danger" size="sm" onClick={() => handleDelete(event.id)} disabled={deletingId === event.id}>
+                                                        {deletingId === event.id ? 'Deleting…' : 'Delete'}
+                                                    </Button>
+                                                    <Button variant="ghost" size="sm" onClick={() => setConfirmDeleteId(null)}>Keep</Button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex justify-end gap-1">
+                                                    <Link href={`/events/${event.id}/edit`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Edit</Link>
+                                                    <button type="button" onClick={() => setConfirmDeleteId(event.id)} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold text-danger hover:bg-red-50">
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </main>
         </div>
     );
 }

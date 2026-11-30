@@ -1,14 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
-import { Search, Filter, X, ChevronLeft, ChevronRight, Loader2, ArrowLeft, Calendar, DollarSign } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import EventCard from '@/components/EventCard';
-import { FilterChip } from '@/components/FilterChip';
-import { getEvents, GetEventsParams } from '@/lib/api-client';
-import Link from 'next/link';
+import { getEvents, getUserPreferences, GetEventsParams } from '@/lib/api-client';
+import AppHeader from '@/components/layout/AppHeader';
+import { useAuth } from '@/lib/auth-context';
 import { CATEGORIES } from '@/lib/categories';
 
 type SortOption = 'date_asc' | 'date_desc' | 'price_asc' | 'price_desc' | 'newest';
@@ -45,539 +43,278 @@ function getDateRange(filter: string, custom: { start: string; end: string }): {
 }
 
 
+
+
+const selectClass =
+    'h-11 w-full rounded-lg border border-line bg-white px-3 text-ink focus:outline-none focus:border-ink';
+
 export default function DiscoverPage() {
+    const { user } = useAuth();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const [events, setEvents] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [showFilters, setShowFilters] = useState(false);
 
-    // Filter state
+    // Filters
     const [search, setSearch] = useState('');
-    const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [category, setCategory] = useState('');
     const [city, setCity] = useState('');
-    const [country, setCountry] = useState('');
+    const [cityDraft, setCityDraft] = useState('');
     const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
     const [locationType, setLocationType] = useState<'physical' | 'virtual' | 'hybrid' | ''>('');
-
-    // New advanced filters
-    const [priceRange, setPriceRange] = useState({ min: 0, max: 10000 });
     const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'week' | 'month' | 'custom'>('all');
     const [customDateRange, setCustomDateRange] = useState({ start: '', end: '' });
     const [sortBy, setSortBy] = useState<SortOption>('date_asc');
 
     // Pagination
     const [page, setPage] = useState(1);
-    const [pagination, setPagination] = useState({
-        page: 1,
-        limit: 12,
-        total: 0,
-        totalPages: 0,
-        hasMore: false
-    });
+    const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0, totalPages: 0, hasMore: false });
+
+    // Start in the user's saved city, if they set one during onboarding
+    useEffect(() => {
+        if (!user) return;
+        getUserPreferences().then((res) => {
+            const savedCity = res.data?.location?.city;
+            if (savedCity) {
+                setCity((current) => current || savedCity);
+                setCityDraft((current) => current || savedCity);
+            }
+        });
+    }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Debounce search
     const [searchDebounce, setSearchDebounce] = useState('');
     useEffect(() => {
         const timer = setTimeout(() => {
             setSearchDebounce(search);
-            setPage(1); // Reset to page 1 when search changes
-        }, 500);
+            setPage(1);
+        }, 400);
         return () => clearTimeout(timer);
     }, [search]);
 
-    // Fetch events
     const fetchEvents = useCallback(async () => {
         setLoading(true);
         setError('');
 
         const params: GetEventsParams = {
             page,
-            limit: 12,  // Increased from 6 for better performance
+            limit: 12,
             search: searchDebounce || undefined,
-            categories: selectedCategories.length > 0 ? selectedCategories : undefined,
+            categories: category ? [category] : undefined,
             city: city || undefined,
-            country: country || undefined,
             locationType: locationType || undefined,
             ...SORT_PARAMS[sortBy],
             ...getDateRange(dateFilter, customDateRange),
         };
-
-        // Price filter
-        if (priceFilter === 'free') {
-            params.maxPrice = 0;
-        } else if (priceFilter === 'paid') {
-            params.minPrice = 0.01;
-            if (priceRange.max < 10000) params.maxPrice = priceRange.max;
-        }
+        if (priceFilter === 'free') params.maxPrice = 0;
+        if (priceFilter === 'paid') params.minPrice = 0.01;
 
         const result = await getEvents(params);
-
         if (result.success && result.data) {
             setEvents(result.data.events);
             setPagination(result.data.pagination);
         } else {
-            setError(result.error || 'Failed to fetch events');
+            setError(result.error || 'Couldn’t load events. Check your connection and try again.');
         }
-
         setLoading(false);
-    }, [page, searchDebounce, selectedCategories, city, country, priceFilter, priceRange.max, locationType, sortBy, dateFilter, customDateRange]);
+    }, [page, searchDebounce, category, city, priceFilter, locationType, sortBy, dateFilter, customDateRange]);
 
     useEffect(() => {
         fetchEvents();
     }, [fetchEvents]);
 
-    const toggleCategory = (categoryId: string) => {
-        setSelectedCategories(prev =>
-            prev.includes(categoryId)
-                ? prev.filter(c => c !== categoryId)
-                : [...prev, categoryId]
-        );
-        setPage(1); // Reset to page 1
-    };
+    const hasActiveFilters =
+        Boolean(search || category || city || locationType) || priceFilter !== 'all' || dateFilter !== 'all';
 
     const clearFilters = () => {
         setSearch('');
-        setSelectedCategories([]);
+        setCategory('');
         setCity('');
-        setCountry('');
+        setCityDraft('');
         setPriceFilter('all');
         setLocationType('');
-        setPriceRange({ min: 0, max: 10000 });
         setDateFilter('all');
         setCustomDateRange({ start: '', end: '' });
-        setSortBy('date_asc');
         setPage(1);
     };
 
-    const hasActiveFilters = search || selectedCategories.length > 0 || city || country ||
-        priceFilter !== 'all' || locationType || priceRange.max < 10000 || dateFilter !== 'all';
+    const applyCity = (e: React.FormEvent) => {
+        e.preventDefault();
+        setCity(cityDraft.trim());
+        setPage(1);
+    };
+
+    const resultLabel = `${pagination.total} ${pagination.total === 1 ? 'event' : 'events'}`;
 
     return (
-        <div className="min-h-screen bg-bg-primary py-12 px-4">
-            <div className="mesh-background" />
+        <div className="min-h-screen bg-page">
+            <AppHeader />
 
-            <div className="container mx-auto max-w-7xl relative z-10">
-                {/* Back Button */}
-                <div className="mb-6">
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex items-center text-text-secondary hover:text-primary transition-colors"
-                    >
-                        <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Dashboard
-                    </Link>
+            <main className="max-w-[1200px] mx-auto px-6 pt-12 pb-20">
+                {/* Heading */}
+                <div className="mb-7">
+                    <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">
+                        {city ? `Events in ${city}` : 'Upcoming events'}
+                    </h1>
+                    <form onSubmit={applyCity} className="mt-3 flex flex-wrap items-center gap-2 text-[17px] text-slate">
+                        <label htmlFor="city" className="sr-only">City</label>
+                        <input
+                            id="city"
+                            value={cityDraft}
+                            onChange={(e) => setCityDraft(e.target.value)}
+                            placeholder="Any city"
+                            autoComplete="address-level2"
+                            className="h-10 w-48 rounded-lg border border-line bg-white px-3 text-ink focus:outline-none focus:border-ink"
+                        />
+                        <Button type="submit" variant="outline" size="sm" className="h-10">Change city</Button>
+                        {city && (
+                            <button type="button" onClick={() => { setCity(''); setCityDraft(''); setPage(1); }} className="h-10 px-2 font-semibold text-ink hover:underline">
+                                Show all cities
+                            </button>
+                        )}
+                    </form>
                 </div>
 
-                {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mb-8"
-                >
-                    <h1 className="text-4xl md:text-5xl font-bold mb-2">
-                        <span className="gradient-text">Discover Events</span>
-                    </h1>
-                    <p className="text-xl text-text-secondary">
-                        Find amazing events happening near you
-                    </p>
-                </motion.div>
-
-                {/* Search Bar */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="mb-6"
-                >
-                    <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-text-muted" />
+                {/* Filter bar */}
+                <div role="search" className="flex flex-wrap gap-3 p-3 bg-white border border-line rounded-xl">
+                    <label className="flex-[999_1_260px] flex items-center gap-2.5 bg-mist rounded-lg px-3.5 h-11">
+                        <Search aria-hidden="true" className="w-[18px] h-[18px] text-slate shrink-0" />
+                        <span className="sr-only">Search events</span>
                         <input
-                            type="text"
-                            id="event-search"
-                            name="search"
-                            autoComplete="off"
+                            type="search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search events..."
-                            className="w-full pl-12 pr-4 py-4 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white"
+                            placeholder="Search events, venues or hosts"
+                            className="w-full bg-transparent border-0 outline-none text-ink placeholder:text-text-muted"
                         />
-                    </div>
-                </motion.div>
-
-                {/* Filter Toggle (Mobile) */}
-                <div className="mb-6 lg:hidden">
-                    <Button
-                        variant="ghost"
-                        onClick={() => setShowFilters(!showFilters)}
-                        className="w-full"
-                    >
-                        <Filter className="w-5 h-5 mr-2" />
-                        {showFilters ? 'Hide Filters' : 'Show Filters'}
-                    </Button>
-                </div>
-
-                {/* Sort & Active Filters */}
-                <div className="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-                    {/* Sort Dropdown */}
-                    <div className="flex items-center gap-3">
-                        <label htmlFor="sort" className="text-sm text-text-secondary shrink-0">Sort by:</label>
-                        <select
-                            id="sort"
-                            value={sortBy}
-                            onChange={(e) => { setSortBy(e.target.value as SortOption); setPage(1); }}
-                            className="px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                        >
-                            <option value="date_asc">Date: Soonest First</option>
-                            <option value="date_desc">Date: Latest First</option>
-                            <option value="newest">Recently Added</option>
-                            <option value="price_asc">Price: Low to High</option>
-                            <option value="price_desc">Price: High to Low</option>
+                    </label>
+                    <label className="flex-[1_1_160px]">
+                        <span className="sr-only">Category</span>
+                        <select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className={selectClass}>
+                            <option value="">All categories</option>
+                            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                         </select>
-                    </div>
+                    </label>
+                    <label className="flex-[1_1_150px]">
+                        <span className="sr-only">Date</span>
+                        <select
+                            value={dateFilter}
+                            onChange={(e) => { setDateFilter(e.target.value as typeof dateFilter); setCustomDateRange({ start: '', end: '' }); setPage(1); }}
+                            className={selectClass}
+                        >
+                            <option value="all">Any date</option>
+                            <option value="today">Today</option>
+                            <option value="week">This week</option>
+                            <option value="month">This month</option>
+                            <option value="custom">Choose dates…</option>
+                        </select>
+                    </label>
+                    <label className="flex-[1_1_130px]">
+                        <span className="sr-only">Price</span>
+                        <select value={priceFilter} onChange={(e) => { setPriceFilter(e.target.value as typeof priceFilter); setPage(1); }} className={selectClass}>
+                            <option value="all">Any price</option>
+                            <option value="free">Free</option>
+                            <option value="paid">Paid</option>
+                        </select>
+                    </label>
+                    <label className="flex-[1_1_160px]">
+                        <span className="sr-only">Format</span>
+                        <select value={locationType} onChange={(e) => { setLocationType(e.target.value as typeof locationType); setPage(1); }} className={selectClass}>
+                            <option value="">Any format</option>
+                            <option value="physical">In person</option>
+                            <option value="virtual">Online</option>
+                            <option value="hybrid">Hybrid</option>
+                        </select>
+                    </label>
 
-                    {/* Active Filters */}
-                    {hasActiveFilters && (
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm text-text-secondary shrink-0">Active filters:</span>
-                            {selectedCategories.map(cat => (
-                                <FilterChip
-                                    key={cat}
-                                    label={CATEGORIES.find(c => c.id === cat)?.label || cat}
-                                    onRemove={() => toggleCategory(cat)}
-                                />
-                            ))}
-                            {city && <FilterChip label={`City: ${city}`} onRemove={() => { setCity(''); setPage(1); }} />}
-                            {country && <FilterChip label={`Country: ${country}`} onRemove={() => { setCountry(''); setPage(1); }} />}
-                            {priceFilter !== 'all' && <FilterChip label={`Price: ${priceFilter}`} onRemove={() => { setPriceFilter('all'); setPage(1); }} />}
-                            {priceRange.max < 10000 && <FilterChip label={`Max: ₹${priceRange.max}`} onRemove={() => { setPriceRange(prev => ({ ...prev, max: 10000 })); setPage(1); }} />}
-                            {dateFilter !== 'all' && <FilterChip label={`Date: ${dateFilter}`} onRemove={() => { setDateFilter('all'); setPage(1); }} />}
-                            {locationType && <FilterChip label={`Type: ${locationType}`} onRemove={() => { setLocationType(''); setPage(1); }} />}
-                            <Button variant="ghost" size="sm" onClick={clearFilters}>Clear All</Button>
+                    {dateFilter === 'custom' && (
+                        <div className="basis-full flex flex-wrap items-center gap-3 pt-1">
+                            <label className="flex items-center gap-2 text-sm text-slate">
+                                From
+                                <input type="date" value={customDateRange.start} onChange={(e) => { setCustomDateRange((r) => ({ ...r, start: e.target.value })); setPage(1); }} className="h-10 rounded-lg border border-line px-3 text-ink" />
+                            </label>
+                            <label className="flex items-center gap-2 text-sm text-slate">
+                                To
+                                <input type="date" value={customDateRange.end} onChange={(e) => { setCustomDateRange((r) => ({ ...r, end: e.target.value })); setPage(1); }} className="h-10 rounded-lg border border-line px-3 text-ink" />
+                            </label>
                         </div>
                     )}
                 </div>
 
-                <div className="flex gap-6">
-                    {/* Filter Sidebar */}
-                    <motion.div
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.2 }}
-                        className={`w-64 flex-shrink-0 ${showFilters ? 'block' : 'hidden lg:block'}`}
-                    >
-                        <Card variant="glass" className="sticky top-4">
-                            <CardContent className="p-6">
-                                <div className="flex items-center justify-between mb-4">
-                                    <h3 className="font-bold text-lg">Filters</h3>
-                                    {hasActiveFilters && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={clearFilters}
-                                        >
-                                            Clear All
-                                        </Button>
-                                    )}
-                                </div>
-
-                                <div className="space-y-6">
-                                    {/* Categories */}
-                                    <div>
-                                        <h4 className="font-medium mb-3">Categories</h4>
-                                        <div className="space-y-2 max-h-64 overflow-y-auto">
-                                            {CATEGORIES.map(category => (
-                                                <label
-                                                    key={category.id}
-                                                    className="flex items-center gap-2 cursor-pointer group"
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        id={`category-${category.id}`}
-                                                        name={`category-${category.id}`}
-                                                        checked={selectedCategories.includes(category.id)}
-                                                        onChange={() => toggleCategory(category.id)}
-                                                        className="w-4 h-4 rounded border-white/20 bg-bg-secondary/50 text-primary focus:ring-primary/20"
-                                                    />
-                                                    <span className="text-sm group-hover:text-primary transition-colors">
-                                                        {category.label}
-                                                    </span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    {/* Location */}
-                                    <div>
-                                        <h4 className="font-medium mb-3">Location</h4>
-                                        <div className="space-y-2">
-                                            <input
-                                                type="text"
-                                                id="filter-city"
-                                                name="city"
-                                                autoComplete="address-level2"
-                                                value={city}
-                                                onChange={(e) => { setCity(e.target.value); setPage(1); }}
-                                                placeholder="City"
-                                                className="w-full px-3 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                                            />
-                                            <input
-                                                type="text"
-                                                id="filter-country"
-                                                name="country"
-                                                autoComplete="country-name"
-                                                value={country}
-                                                onChange={(e) => { setCountry(e.target.value); setPage(1); }}
-                                                placeholder="Country"
-                                                className="w-full px-3 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Price */}
-                                    <div>
-                                        <h4 className="font-medium mb-3 flex items-center gap-2">
-                                            <DollarSign className="w-4 h-4" />
-                                            Price
-                                        </h4>
-                                        <div className="space-y-3">
-                                            {/* Quick filters */}
-                                            <div className="space-y-2">
-                                                {['all', 'free', 'paid'].map((price) => (
-                                                    <label
-                                                        key={price}
-                                                        className="flex items-center gap-2 cursor-pointer group"
-                                                    >
-                                                        <input
-                                                            type="radio"
-                                                            id={`price-${price}`}
-                                                            name="price"
-                                                            checked={priceFilter === price}
-                                                            onChange={() => { setPriceFilter(price as any); setPage(1); }}
-                                                            className="w-4 h-4 border-white/20 bg-bg-secondary/50 text-primary focus:ring-primary/20"
-                                                        />
-                                                        <span className="text-sm group-hover:text-primary transition-colors capitalize">
-                                                            {price}
-                                                        </span>
-                                                    </label>
-                                                ))}
-                                            </div>
-
-                                            {/* Price range slider */}
-                                            {priceFilter === 'paid' && (
-                                                <div className="pt-3 border-t border-white/10">
-                                                    <label className="text-xs text-text-secondary mb-2 block">
-                                                        Maximum Price: ₹{priceRange.max}
-                                                    </label>
-                                                    <input
-                                                        type="range"
-                                                        min="0"
-                                                        max="10000"
-                                                        step="500"
-                                                        value={priceRange.max}
-                                                        onChange={(e) => { setPriceRange(prev => ({ ...prev, max: parseInt(e.target.value) })); setPage(1); }}
-                                                        className="w-full h-2 bg-bg-secondary/50 rounded-lg appearance-none cursor-pointer accent-primary"
-                                                    />
-                                                    <div className="flex justify-between text-xs text-text-muted mt-1">
-                                                        <span>₹0</span>
-                                                        <span>₹10,000</span>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Date Filter */}
-                                    <div>
-                                        <h4 className="font-medium mb-3 flex items-center gap-2">
-                                            <Calendar className="w-4 h-4" />
-                                            Date
-                                        </h4>
-                                        <div className="space-y-2">
-                                            <select
-                                                value={dateFilter}
-                                                onChange={(e) => { setDateFilter(e.target.value as any); setCustomDateRange({ start: '', end: '' }); setPage(1); }}
-                                                className="w-full px-3 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                                            >
-                                                <option value="all">All Dates</option>
-                                                <option value="today">Today</option>
-                                                <option value="week">This Week</option>
-                                                <option value="month">This Month</option>
-                                                <option value="custom">Custom Range</option>
-                                            </select>
-
-                                            {/* Custom date range inputs */}
-                                            {dateFilter === 'custom' && (
-                                                <div className="space-y-2 pt-2">
-                                                    <input
-                                                        type="date"
-                                                        value={customDateRange.start}
-                                                        onChange={(e) => { setCustomDateRange(prev => ({ ...prev, start: e.target.value })); setPage(1); }}
-                                                        className="w-full px-3 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                                                        placeholder="Start date"
-                                                    />
-                                                    <input
-                                                        type="date"
-                                                        value={customDateRange.end}
-                                                        onChange={(e) => { setCustomDateRange(prev => ({ ...prev, end: e.target.value })); setPage(1); }}
-                                                        className="w-full px-3 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-sm"
-                                                        placeholder="End date"
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Event Type */}
-                                    <div>
-                                        <h4 className="font-medium mb-3">Event Type</h4>
-                                        <div className="space-y-2">
-                                            {([
-                                                { value: '', label: 'All' },
-                                                { value: 'physical', label: 'In-Person' },
-                                                { value: 'virtual', label: 'Virtual' },
-                                                { value: 'hybrid', label: 'Hybrid' }
-                                            ] as const).map((type) => (
-                                                <label
-                                                    key={type.value}
-                                                    className="flex items-center gap-2 cursor-pointer group"
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        id={`location-type-${type.value || 'all'}`}
-                                                        name="locationType"
-                                                        checked={locationType === type.value}
-                                                        onChange={() => { setLocationType(type.value); setPage(1); }}
-                                                        className="w-4 h-4 border-white/20 bg-bg-secondary/50 text-primary focus:ring-primary/20"
-                                                    />
-                                                    <span className="text-sm group-hover:text-primary transition-colors">
-                                                        {type.label}
-                                                    </span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </motion.div>
-
-                    {/* Events Grid */}
-                    <div className="flex-1">
-                        {/* Results Count */}
-                        {!loading && (
-                            <div className="mb-4 text-text-secondary">
-                                Found {pagination.total} {pagination.total === 1 ? 'event' : 'events'}
-                            </div>
+                {/* Results header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 mt-6 mb-5">
+                    <p className="text-slate" aria-live="polite">
+                        {loading ? 'Loading events…' : resultLabel}
+                        {hasActiveFilters && !loading && (
+                            <button type="button" onClick={clearFilters} className="ml-3 font-semibold text-ink hover:underline">
+                                Clear filters
+                            </button>
                         )}
-
-                        {/* Loading State */}
-                        {loading && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {[...Array(6)].map((_, i) => (
-                                    <div key={i} className="animate-pulse">
-                                        <div className="bg-bg-secondary/30 h-64 rounded-lg"></div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        {/* Error State */}
-                        {error && !loading && (
-                            <Card variant="glass" className="p-12 text-center">
-                                <p className="text-red-400 mb-4">{error}</p>
-                                <Button variant="gradient" onClick={fetchEvents}>
-                                    Try Again
-                                </Button>
-                            </Card>
-                        )}
-
-                        {/* Empty State */}
-                        {!loading && !error && events.length === 0 && (
-                            <Card variant="glass" className="p-12 text-center">
-                                <div className="max-w-md mx-auto">
-                                    <h3 className="text-2xl font-bold mb-2">No events found</h3>
-                                    <p className="text-text-secondary mb-6">
-                                        Try adjusting your filters or search query
-                                    </p>
-                                    {hasActiveFilters && (
-                                        <Button variant="gradient" onClick={clearFilters}>
-                                            Clear Filters
-                                        </Button>
-                                    )}
-                                </div>
-                            </Card>
-                        )}
-
-                        {/* Events Grid */}
-                        {!loading && !error && events.length > 0 && (
-                            <>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-                                    {events.map((event, index) => (
-                                        <motion.div
-                                            key={event.id}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: index * 0.05 }}
-                                        >
-                                            <EventCard event={event} />
-                                        </motion.div>
-                                    ))}
-                                </div>
-
-                                {/* Pagination */}
-                                {pagination.totalPages > 1 && (
-                                    <div className="flex items-center justify-center gap-2">
-                                        <Button
-                                            variant="ghost"
-                                            onClick={() => setPage(p => Math.max(1, p - 1))}
-                                            disabled={page === 1}
-                                        >
-                                            <ChevronLeft className="w-5 h-5" />
-                                        </Button>
-
-                                        <div className="flex items-center gap-2">
-                                            {[...Array(pagination.totalPages)].map((_, i) => {
-                                                const pageNum = i + 1;
-                                                // Show first, last, and pages around current
-                                                if (
-                                                    pageNum === 1 ||
-                                                    pageNum === pagination.totalPages ||
-                                                    (pageNum >= page - 1 && pageNum <= page + 1)
-                                                ) {
-                                                    return (
-                                                        <Button
-                                                            key={pageNum}
-                                                            variant={pageNum === page ? 'gradient' : 'ghost'}
-                                                            onClick={() => setPage(pageNum)}
-                                                            size="sm"
-                                                        >
-                                                            {pageNum}
-                                                        </Button>
-                                                    );
-                                                } else if (
-                                                    pageNum === page - 2 ||
-                                                    pageNum === page + 2
-                                                ) {
-                                                    return <span key={pageNum} className="text-text-muted">...</span>;
-                                                }
-                                                return null;
-                                            })}
-                                        </div>
-
-                                        <Button
-                                            variant="ghost"
-                                            onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))}
-                                            disabled={!pagination.hasMore}
-                                        >
-                                            <ChevronRight className="w-5 h-5" />
-                                        </Button>
-                                    </div>
-                                )}
-                            </>
-                        )}
-                    </div>
+                    </p>
+                    <label className="flex items-center gap-2 text-sm text-slate">
+                        Sort by
+                        <select value={sortBy} onChange={(e) => { setSortBy(e.target.value as SortOption); setPage(1); }} className="h-10 rounded-lg border border-line bg-white px-3 text-ink">
+                            <option value="date_asc">Date, soonest first</option>
+                            <option value="date_desc">Date, latest first</option>
+                            <option value="newest">Recently added</option>
+                            <option value="price_asc">Price, low to high</option>
+                            <option value="price_desc">Price, high to low</option>
+                        </select>
+                    </label>
                 </div>
-            </div>
+
+                {/* Loading */}
+                {loading && (
+                    <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                        {[...Array(4)].map((_, i) => (
+                            <div key={i} className="h-[150px] rounded-xl border border-line bg-white animate-pulse" />
+                        ))}
+                    </div>
+                )}
+
+                {/* Error */}
+                {error && !loading && (
+                    <div className="rounded-xl border border-line bg-white p-10 text-center">
+                        <p className="text-danger mb-4">{error}</p>
+                        <Button variant="outline" onClick={fetchEvents}>Try again</Button>
+                    </div>
+                )}
+
+                {/* Empty */}
+                {!loading && !error && events.length === 0 && (
+                    <div className="rounded-xl border border-line bg-white p-12 text-center">
+                        <h2 className="text-2xl font-bold mb-2">No events match these filters</h2>
+                        <p className="text-slate mb-6">
+                            {hasActiveFilters ? 'Try a different date or category, or clear the filters.' : 'Be the first to create one.'}
+                        </p>
+                        {hasActiveFilters
+                            ? <Button variant="outline" onClick={clearFilters}>Clear filters</Button>
+                            : <Button variant="accent" onClick={() => (window.location.href = '/events/create')}>Create event</Button>}
+                    </div>
+                )}
+
+                {/* Tickets */}
+                {!loading && !error && events.length > 0 && (
+                    <>
+                        <h2 className="sr-only">Events</h2>
+                        <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr))]">
+                            {events.map((event) => <EventCard key={event.id} event={event} />)}
+                        </div>
+
+                        {pagination.totalPages > 1 && (
+                            <nav aria-label="Pages" className="flex items-center justify-center gap-2 mt-10">
+                                <Button variant="outline" size="icon" aria-label="Previous page" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
+                                    <ChevronLeft className="w-5 h-5" />
+                                </Button>
+                                <span className="px-3 text-slate tabular">Page {page} of {pagination.totalPages}</span>
+                                <Button variant="outline" size="icon" aria-label="Next page" onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))} disabled={!pagination.hasMore}>
+                                    <ChevronRight className="w-5 h-5" />
+                                </Button>
+                            </nav>
+                        )}
+                    </>
+                )}
+            </main>
         </div>
     );
 }

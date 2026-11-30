@@ -4,28 +4,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-[15px] font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50",
     {
         variants: {
             variant: {
-                default:
-                    "bg-white text-slate-900 hover:bg-slate-100 shadow-lg hover:shadow-xl",
-                gradient:
-                    "gradient-primary text-white shadow-lg hover:shadow-2xl hover:scale-105 glow-cyan",
-                gradientSecondary:
-                    "gradient-secondary text-white shadow-lg hover:shadow-2xl hover:scale-105 glow-purple",
-                ghost:
-                    "hover:bg-white/10 hover:text-white border border-white/20",
-                outline:
-                    "border-2 border-white/30 hover:border-white hover:bg-white/10 hover:text-white backdrop-blur-sm",
-                glass:
-                    "glass hover:bg-white/20 text-white",
+                /** Main action on a page: Register, Save changes, Generate */
+                default: "bg-ink text-white hover:bg-[#2B3149]",
+                /** The one marigold action: Create event */
+                accent: "bg-marigold text-ink hover:bg-[#E3952A]",
+                /** Secondary actions */
+                outline: "border border-line bg-white text-ink hover:bg-mist",
+                /** Low-emphasis actions: Cancel, Back */
+                ghost: "text-ink hover:bg-mist",
+                /** Destructive: Delete */
+                danger: "border border-line bg-white text-danger hover:bg-red-50",
+                // Legacy names kept so existing pages keep working
+                gradient: "bg-ink text-white hover:bg-[#2B3149]",
+                gradientSecondary: "bg-ink text-white hover:bg-[#2B3149]",
+                glass: "border border-line bg-white text-ink hover:bg-mist",
             },
             size: {
-                default: "h-11 px-6 py-2",
-                sm: "h-9 px-4 text-xs",
-                lg: "h-14 px-8 text-base",
-                xl: "h-16 px-10 text-lg",
+                default: "h-11 px-5",
+                sm: "h-9 px-3 text-sm",
+                lg: "h-12 px-6 text-base",
+                xl: "h-14 px-8 text-base",
                 icon: "h-11 w-11",
             },
         },

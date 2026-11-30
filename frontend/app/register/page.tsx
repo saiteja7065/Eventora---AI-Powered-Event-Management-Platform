@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sparkles, Mail, Lock, User, ArrowRight, Github, Chrome } from 'lucide-react';
+import { Mail, Lock, User, Github, Chrome } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 
@@ -76,48 +75,27 @@ export default function RegisterPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+        <div className="min-h-screen flex items-center justify-center p-4 bg-page">
             {/* Animated Background */}
-            <div className="mesh-background" />
 
-            {/* Floating Elements */}
-            <motion.div
-                animate={{ y: [0, -30, 0], rotate: [0, 10, 0] }}
-                transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute top-20 right-20 w-64 h-64 rounded-full gradient-primary opacity-10 blur-3xl"
-            />
-            <motion.div
-                animate={{ y: [0, 30, 0], rotate: [0, -10, 0] }}
-                transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute bottom-20 left-20 w-72 h-72 rounded-full gradient-secondary opacity-10 blur-3xl"
-            />
-
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="w-full max-w-md z-10"
+            <div
+                className="w-full max-w-md"
             >
                 {/* Logo */}
-                <Link href="/" className="flex items-center justify-center gap-2 mb-8 group">
-                    <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                        <Sparkles className="w-7 h-7 text-white" />
-                    </div>
-                    <span className="text-3xl font-bold gradient-text">Eventora</span>
-                </Link>
+                <Link href="/" className="block text-center text-[28px] font-bold tracking-tight text-ink mb-8">Eventora</Link>
 
-                <Card variant="glass" className="backdrop-blur-xl">
+                <Card>
                     <CardHeader className="text-center">
-                        <CardTitle className="text-3xl font-bold">Create Account</CardTitle>
+                        <CardTitle className="text-[28px] font-bold">Create your account</CardTitle>
                         <CardDescription className="text-base">
-                            Join thousands of event creators
+                            Free to use. Create events, or find ones to attend.
                         </CardDescription>
                     </CardHeader>
 
                     <CardContent>
                         {/* Error Message */}
                         {error && (
-                            <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/50 text-red-500 text-sm">
+                            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-500/50 text-danger text-sm">
                                 {error}
                             </div>
                         )}
@@ -125,7 +103,7 @@ export default function RegisterPage() {
                         <form onSubmit={handleRegister} className="space-y-4">
                             {/* Name Input */}
                             <div className="space-y-2">
-                                <label className="text-sm font-medium text-text-primary">Full Name</label>
+                                <label className="text-sm font-medium text-text-primary">Full name</label>
                                 <div className="relative">
                                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" />
                                     <input
@@ -133,8 +111,8 @@ export default function RegisterPage() {
                                         name="name"
                                         value={formData.name}
                                         onChange={handleChange}
-                                        placeholder="John Doe"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        placeholder="Your name"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                     />
                                 </div>
@@ -151,7 +129,7 @@ export default function RegisterPage() {
                                         value={formData.email}
                                         onChange={handleChange}
                                         placeholder="your@email.com"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                     />
                                 </div>
@@ -168,7 +146,7 @@ export default function RegisterPage() {
                                         value={formData.password}
                                         onChange={handleChange}
                                         placeholder="••••••••"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                         minLength={8}
                                     />
@@ -178,7 +156,7 @@ export default function RegisterPage() {
 
                             {/* Confirm Password Input */}
                             <div className="space-y-2">
-                                <label className="text-sm font-medium text-text-primary">Confirm Password</label>
+                                <label className="text-sm font-medium text-text-primary">Confirm password</label>
                                 <div className="relative">
                                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-text-secondary" />
                                     <input
@@ -187,30 +165,10 @@ export default function RegisterPage() {
                                         value={formData.confirmPassword}
                                         onChange={handleChange}
                                         placeholder="••••••••"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                     />
                                 </div>
-                            </div>
-
-                            {/* Terms & Conditions */}
-                            <div className="flex items-start gap-2">
-                                <input
-                                    type="checkbox"
-                                    id="terms"
-                                    className="mt-1 w-4 h-4 rounded border-white/20 bg-bg-secondary/50 text-primary focus:ring-primary/20"
-                                    required
-                                />
-                                <label htmlFor="terms" className="text-sm text-text-secondary">
-                                    I agree to the{' '}
-                                    <Link href="/terms" className="text-primary hover:text-primary/80 transition-colors">
-                                        Terms of Service
-                                    </Link>{' '}
-                                    and{' '}
-                                    <Link href="/privacy" className="text-primary hover:text-primary/80 transition-colors">
-                                        Privacy Policy
-                                    </Link>
-                                </label>
                             </div>
 
                             {/* Submit Button */}
@@ -223,14 +181,11 @@ export default function RegisterPage() {
                             >
                                 {isLoading ? (
                                     <>
-                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                                        <div className="w-5 h-5 border-2 border-line border-t-white rounded-full animate-spin mr-2" />
                                         Creating account...
                                     </>
                                 ) : (
-                                    <>
-                                        Create Account
-                                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                                    </>
+                                    <>Create account</>
                                 )}
                             </Button>
                         </form>
@@ -238,10 +193,10 @@ export default function RegisterPage() {
                         {/* Divider */}
                         <div className="relative my-6">
                             <div className="absolute inset-0 flex items-center">
-                                <div className="w-full border-t border-white/10"></div>
+                                <div className="w-full border-t border-line"></div>
                             </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-bg-secondary px-2 text-text-muted">Or continue with</span>
+                            <div className="relative flex justify-center text-sm">
+                                <span className="bg-white px-2 text-slate">or continue with</span>
                             </div>
                         </div>
 
@@ -270,13 +225,13 @@ export default function RegisterPage() {
                         {/* Sign In Link */}
                         <p className="text-center text-sm text-text-secondary mt-6">
                             Already have an account?{' '}
-                            <Link href="/login" className="text-primary hover:text-primary/80 font-semibold transition-colors">
+                            <Link href="/login" className="text-primary hover:text-ink font-semibold transition-colors">
                                 Sign in
                             </Link>
                         </p>
                     </CardContent>
                 </Card>
-            </motion.div>
+            </div>
         </div>
     );
 }

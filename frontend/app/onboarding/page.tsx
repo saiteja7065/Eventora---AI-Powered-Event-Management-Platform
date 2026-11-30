@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -106,7 +105,6 @@ export default function OnboardingPage() {
 
     return (
         <div className="min-h-screen bg-bg-primary flex items-center justify-center py-12 px-4">
-            <div className="mesh-background" />
 
             <div className="w-full max-w-4xl relative z-10">
                 {/* Progress Indicator */}
@@ -114,19 +112,15 @@ export default function OnboardingPage() {
                     <div className="flex items-center justify-center gap-2 mb-4">
                         {[1, 2, 3].map(step => (
                             <div key={step} className="flex items-center">
-                                <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${step < currentStep ? 'bg-gradient-to-r from-primary to-purple-600' :
-                                        step === currentStep ? 'bg-primary' :
-                                            'bg-white/10'
-                                    }`}>
+                                <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${step < currentStep ? 'bg-ink text-white' : step === currentStep ? 'bg-marigold text-ink' : 'bg-mist text-slate' }`}>
                                     {step < currentStep ? (
-                                        <Check className="w-5 h-5 text-white" />
+                                        <Check className="w-5 h-5" />
                                     ) : (
-                                        <span className="text-white font-semibold">{step}</span>
+                                        <span className="font-semibold">{step}</span>
                                     )}
                                 </div>
                                 {step < 3 && (
-                                    <div className={`w-16 h-1 mx-2 transition-all ${step < currentStep ? 'bg-gradient-to-r from-primary to-purple-600' : 'bg-white/10'
-                                        }`} />
+                                    <div className={`w-16 h-1 mx-2 transition-all ${step < currentStep ? 'bg-ink' : 'bg-mist' }`} />
                                 )}
                             </div>
                         ))}
@@ -138,14 +132,11 @@ export default function OnboardingPage() {
 
                 <Card variant="glass">
                     <CardContent className="p-8">
-                        <AnimatePresence mode="wait">
+                        <>
                             {/* Step 1: Interests */}
                             {currentStep === 1 && (
-                                <motion.div
+                                <div
                                     key="step1"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
                                 >
                                     <h2 className="text-3xl font-bold mb-2 gradient-text">What are you interested in?</h2>
                                     <p className="text-text-secondary mb-6">
@@ -157,18 +148,13 @@ export default function OnboardingPage() {
                                             const Icon = category.icon;
                                             const isSelected = selectedInterests.includes(category.id);
                                             return (
-                                                <motion.button
+                                                <button
                                                     key={category.id}
                                                     onClick={() => toggleInterest(category.id)}
-                                                    className={`p-4 rounded-xl border-2 transition-all ${isSelected
-                                                            ? 'border-primary bg-primary/10 scale-105'
-                                                            : 'border-white/10 hover:border-primary/50'
-                                                        }`}
-                                                    whileHover={{ scale: 1.02 }}
-                                                    whileTap={{ scale: 0.98 }}
+                                                    className={`p-4 rounded-xl border-2 transition-all ${isSelected ? 'border-primary bg-mist scale-105' : 'border-line hover:border-ink' }`}
                                                 >
-                                                    <div className={`w-12 h-12 rounded-lg bg-gradient-to-br ${category.color} flex items-center justify-center mx-auto mb-2`}>
-                                                        <Icon className="w-6 h-6 text-white" />
+                                                    <div className={`w-12 h-12 rounded-lg bg-mist flex items-center justify-center mx-auto mb-2`}>
+                                                        <Icon className="w-6 h-6 text-ink" />
                                                     </div>
                                                     <p className="text-sm font-medium text-center">{category.label}</p>
                                                     {isSelected && (
@@ -176,7 +162,7 @@ export default function OnboardingPage() {
                                                             <Check className="w-4 h-4 text-primary" />
                                                         </div>
                                                     )}
-                                                </motion.button>
+                                                </button>
                                             );
                                         })}
                                     </div>
@@ -186,16 +172,13 @@ export default function OnboardingPage() {
                                             {selectedInterests.length} {selectedInterests.length === 1 ? 'category' : 'categories'} selected
                                         </p>
                                     )}
-                                </motion.div>
+                                </div>
                             )}
 
                             {/* Step 2: Location */}
                             {currentStep === 2 && (
-                                <motion.div
+                                <div
                                     key="step2"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
                                 >
                                     <h2 className="text-3xl font-bold mb-2 gradient-text">Where are you located?</h2>
                                     <p className="text-text-secondary mb-6">
@@ -211,7 +194,7 @@ export default function OnboardingPage() {
                                             <select
                                                 value={location.country}
                                                 onChange={(e) => setLocation({ ...location, country: e.target.value })}
-                                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white"
+                                                className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink"
                                             >
                                                 <option value="">Select country</option>
                                                 {COUNTRIES.map(country => (
@@ -230,20 +213,17 @@ export default function OnboardingPage() {
                                                 value={location.city}
                                                 onChange={(e) => setLocation({ ...location, city: e.target.value })}
                                                 placeholder="e.g., New York"
-                                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white"
+                                                className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink"
                                             />
                                         </div>
                                     </div>
-                                </motion.div>
+                                </div>
                             )}
 
                             {/* Step 3: Notifications */}
                             {currentStep === 3 && (
-                                <motion.div
+                                <div
                                     key="step3"
-                                    initial={{ opacity: 0, x: 20 }}
-                                    animate={{ opacity: 1, x: 0 }}
-                                    exit={{ opacity: 0, x: -20 }}
                                 >
                                     <h2 className="text-3xl font-bold mb-2 gradient-text">Stay updated</h2>
                                     <p className="text-text-secondary mb-6">
@@ -251,10 +231,10 @@ export default function OnboardingPage() {
                                     </p>
 
                                     <div className="max-w-md mx-auto space-y-4">
-                                        <div className="p-4 rounded-lg border border-white/10 hover:border-primary/30 transition-all">
+                                        <div className="p-4 rounded-lg border border-line hover:border-[#B9BDC9] transition-all">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                                                    <div className="w-10 h-10 rounded-lg bg-mist flex items-center justify-center">
                                                         <Mail className="w-5 h-5 text-primary" />
                                                     </div>
                                                     <div>
@@ -264,20 +244,18 @@ export default function OnboardingPage() {
                                                 </div>
                                                 <button
                                                     onClick={() => setNotifications({ ...notifications, email: !notifications.email })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.email ? 'bg-primary' : 'bg-white/10'
-                                                        }`}
+                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.email ? 'bg-primary' : 'bg-mist' }`}
                                                 >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.email ? 'translate-x-6' : 'translate-x-0.5'
-                                                        }`} />
+                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.email ? 'translate-x-6' : 'translate-x-0.5' }`} />
                                                 </button>
                                             </div>
                                         </div>
 
-                                        <div className="p-4 rounded-lg border border-white/10 hover:border-primary/30 transition-all">
+                                        <div className="p-4 rounded-lg border border-line hover:border-[#B9BDC9] transition-all">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
-                                                        <Bell className="w-5 h-5 text-purple-400" />
+                                                    <div className="w-10 h-10 rounded-lg bg-mist flex items-center justify-center">
+                                                        <Bell className="w-5 h-5 text-slate" />
                                                     </div>
                                                     <div>
                                                         <p className="font-medium">Event Reminders</p>
@@ -286,20 +264,18 @@ export default function OnboardingPage() {
                                                 </div>
                                                 <button
                                                     onClick={() => setNotifications({ ...notifications, eventReminders: !notifications.eventReminders })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.eventReminders ? 'bg-primary' : 'bg-white/10'
-                                                        }`}
+                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.eventReminders ? 'bg-primary' : 'bg-mist' }`}
                                                 >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.eventReminders ? 'translate-x-6' : 'translate-x-0.5'
-                                                        }`} />
+                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.eventReminders ? 'translate-x-6' : 'translate-x-0.5' }`} />
                                                 </button>
                                             </div>
                                         </div>
 
-                                        <div className="p-4 rounded-lg border border-white/10 hover:border-primary/30 transition-all">
+                                        <div className="p-4 rounded-lg border border-line hover:border-[#B9BDC9] transition-all">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
-                                                        <Mail className="w-5 h-5 text-green-400" />
+                                                    <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
+                                                        <Mail className="w-5 h-5 text-leaf" />
                                                     </div>
                                                     <div>
                                                         <p className="font-medium">Weekly Digest</p>
@@ -308,28 +284,26 @@ export default function OnboardingPage() {
                                                 </div>
                                                 <button
                                                     onClick={() => setNotifications({ ...notifications, weeklyDigest: !notifications.weeklyDigest })}
-                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.weeklyDigest ? 'bg-primary' : 'bg-white/10'
-                                                        }`}
+                                                    className={`w-12 h-6 rounded-full transition-all ${notifications.weeklyDigest ? 'bg-primary' : 'bg-mist' }`}
                                                 >
-                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.weeklyDigest ? 'translate-x-6' : 'translate-x-0.5'
-                                                        }`} />
+                                                    <div className={`w-5 h-5 rounded-full bg-white transition-all ${notifications.weeklyDigest ? 'translate-x-6' : 'translate-x-0.5' }`} />
                                                 </button>
                                             </div>
                                         </div>
                                     </div>
-                                </motion.div>
+                                </div>
                             )}
-                        </AnimatePresence>
+                        </>
 
                         {/* Error Message */}
                         {error && (
-                            <div className="mt-6 p-3 bg-red-500/10 border border-red-500/30 rounded-lg">
-                                <p className="text-sm text-red-400">{error}</p>
+                            <div className="mt-6 p-3 bg-red-50 border border-red-200 rounded-lg">
+                                <p className="text-sm text-danger">{error}</p>
                             </div>
                         )}
 
                         {/* Navigation Buttons */}
-                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-white/10">
+                        <div className="flex items-center justify-between mt-8 pt-6 border-t border-line">
                             <div>
                                 {currentStep > 1 && (
                                     <Button

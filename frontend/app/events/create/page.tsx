@@ -1,14 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sparkles, Wand2, Loader2, Image as ImageIcon, Calendar, MapPin, Users, IndianRupee, AlertCircle, Edit3, Upload, ArrowLeft, Globe } from 'lucide-react';
+import { Loader2, Calendar, MapPin, Users, IndianRupee, AlertCircle, Upload, ArrowLeft, Globe } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useRouter } from 'next/navigation';
 import { generateEventFromPrompt, createEvent, uploadEventImage, type CreateEventRequest } from '@/lib/api-client';
 import Link from 'next/link';
+import AppHeader from '@/components/layout/AppHeader';
 import CategoryPicker from '@/components/CategoryPicker';
 import { toLocalInputValue } from '@/lib/utils';
 
@@ -61,10 +61,10 @@ export default function CreateEventPage() {
     const [error, setError] = useState<string | null>(null);
 
     const examplePrompts = [
-        "Tech conference in San Francisco about AI and web development",
-        "Charity run for local animal shelter in Central Park",
-        "Virtual yoga and meditation retreat for beginners",
-        "Music festival featuring indie rock bands in Austin",
+        "Tech meetup in Bengaluru about AI agents",
+        "Charity 5K run in Hyderabad for animal shelters",
+        "Online yoga class for beginners on Sunday morning",
+        "Indie music night in Pune with three local bands",
     ];
 
     const handleGenerate = async () => {
@@ -288,11 +288,10 @@ export default function CreateEventPage() {
     };
 
     return (
-        <div className="min-h-screen bg-bg-primary py-12 px-4">
-            {/* Background Effects */}
-            <div className="mesh-background" />
+        <div className="min-h-screen bg-bg-primary pb-16">
+            <AppHeader />
 
-            <div className="container mx-auto max-w-6xl relative z-10">
+            <div className="max-w-[1000px] mx-auto px-6 pt-8">
                 {/* Back Button */}
                 <div className="mb-6">
                     <Link
@@ -300,75 +299,52 @@ export default function CreateEventPage() {
                         className="inline-flex items-center text-text-secondary hover:text-primary transition-colors"
                     >
                         <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Dashboard
+                        Back to my events
                     </Link>
                 </div>
 
                 {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-center mb-12"
-                >
-                    <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass mb-4">
-                        <Wand2 className="w-5 h-5 text-primary" />
-                        <span className="text-sm font-medium">AI-Powered Event Creation</span>
-                    </div>
-                    <h1 className="text-5xl md:text-6xl font-bold mb-4">
-                        <span className="gradient-text">Create Your Event</span>
-                    </h1>
-                    <p className="text-xl text-text-secondary max-w-2xl mx-auto">
-                        Describe your dream event and let AI handle the rest
+                <div className="mb-8">
+                    <h1 className="text-[44px] leading-[1.1] font-bold tracking-[-0.025em]">Create an event</h1>
+                    <p className="mt-2 text-[17px] text-slate max-w-[60ch]">
+                        Describe it in a sentence and we’ll draft the details, or fill them in yourself.
                     </p>
-                </motion.div>
+                </div>
 
-                {/* Mode Toggle */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="flex justify-center mb-8"
-                >
-                    <div className="inline-flex p-1 rounded-xl glass">
-                        <button
-                            onClick={() => setCreationMode('ai')}
-                            className={`px-6 py-3 rounded-lg flex items-center gap-2 transition-all font-medium ${creationMode === 'ai'
-                                ? 'bg-primary text-white shadow-lg shadow-primary/50'
-                                : 'text-text-secondary hover:text-white'
-                                }`}
-                        >
-                            <Sparkles className="w-5 h-5" />
-                            AI-Powered
-                        </button>
-                        <button
-                            onClick={() => setCreationMode('manual')}
-                            className={`px-6 py-3 rounded-lg flex items-center gap-2 transition-all font-medium ${creationMode === 'manual'
-                                ? 'bg-primary text-white shadow-lg shadow-primary/50'
-                                : 'text-text-secondary hover:text-white'
-                                }`}
-                        >
-                            <Edit3 className="w-5 h-5" />
-                            Manual Creation
-                        </button>
-                    </div>
-                </motion.div>
+                {/* Mode toggle */}
+                <div role="tablist" aria-label="How to create the event" className="mb-8 flex gap-1 border-b border-line">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={creationMode === 'ai'}
+                        onClick={() => setCreationMode('ai')}
+                        className={`px-4 h-11 -mb-px border-b-[3px] ${creationMode === 'ai' ? 'border-marigold font-semibold text-ink' : 'border-transparent text-slate hover:text-ink'}`}
+                    >
+                        Draft with AI
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={creationMode === 'manual'}
+                        onClick={() => setCreationMode('manual')}
+                        className={`px-4 h-11 -mb-px border-b-[3px] ${creationMode === 'manual' ? 'border-marigold font-semibold text-ink' : 'border-transparent text-slate hover:text-ink'}`}
+                    >
+                        Fill in manually
+                    </button>
+                </div>
 
                 {/* AI Prompt Input */}
                 {creationMode === 'ai' && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2 }}
+                    <div
                     >
 
                         <Card variant="glass" className="mb-8">
                             <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Sparkles className="w-6 h-6 text-primary" />
-                                    Tell us about your event
+                                <CardTitle>
+                                    <label htmlFor="ai-prompt">Describe your event</label>
                                 </CardTitle>
                                 <CardDescription>
-                                    Be as detailed or brief as you like - our AI will fill in the gaps
+                                    Mention what it is, where and roughly when. You can edit everything afterwards.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -376,10 +352,12 @@ export default function CreateEventPage() {
                                     {/* Textarea */}
                                     <div className="relative">
                                         <textarea
+                                            id="ai-prompt"
+                                            maxLength={500}
                                             value={prompt}
                                             onChange={(e) => setPrompt(e.target.value)}
-                                            placeholder="e.g., Tech conference in NYC about AI, Charity marathon for cancer research, Virtual cooking class for Italian cuisine..."
-                                            className="w-full h-32 px-4 py-3 bg-bg-secondary/50 border-2 border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted resize-none"
+                                            placeholder="Weekend AI hackathon in Hyderabad for college students"
+                                            className="w-full h-32 px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted resize-none"
                                             disabled={isGenerating}
                                         />
                                         <div className="absolute bottom-3 right-3 text-xs text-text-muted">
@@ -389,12 +367,13 @@ export default function CreateEventPage() {
 
                                     {/* Example Prompts */}
                                     <div className="flex flex-wrap gap-2">
-                                        <span className="text-sm text-text-secondary">Try:</span>
+                                        <span className="text-sm text-slate self-center">Examples:</span>
                                         {examplePrompts.map((example, index) => (
                                             <button
                                                 key={index}
+                                                type="button"
                                                 onClick={() => setPrompt(example)}
-                                                className="text-xs px-3 py-1 rounded-full glass hover:bg-white/10 transition-colors text-text-secondary hover:text-white"
+                                                className="text-sm px-3 py-1 rounded-full border border-line bg-white hover:bg-mist text-slate hover:text-ink"
                                                 disabled={isGenerating}
                                             >
                                                 {example}
@@ -404,54 +383,47 @@ export default function CreateEventPage() {
 
                                     {/* Generate Button */}
                                     <Button
-                                        variant="gradient"
                                         size="lg"
-                                        className="w-full group"
+                                        className="w-full sm:w-auto"
                                         onClick={handleGenerate}
                                         disabled={!prompt.trim() || isGenerating}
                                     >
                                         {isGenerating ? (
                                             <>
-                                                <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                                                AI is working its magic...
+                                                <Loader2 className="w-5 h-5 animate-spin" />
+                                                Drafting your event…
                                             </>
                                         ) : (
-                                            <>
-                                                <Wand2 className="w-5 h-5 mr-2 group-hover:rotate-12 transition-transform" />
-                                                Generate with AI
-                                            </>
+'Draft event'
                                         )}
                                     </Button>
 
                                     {/* Error Message */}
                                     {error && !generatedEvent && (
-                                        <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
-                                            <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                        <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-200 rounded-lg">
+                                            <AlertCircle className="w-5 h-5 text-danger flex-shrink-0 mt-0.5" />
                                             <div className="flex-1">
-                                                <p className="text-sm text-red-400 font-medium">Error</p>
-                                                <p className="text-xs text-red-300 mt-1">{error}</p>
+                                                <p className="text-sm text-danger font-medium">Error</p>
+                                                <p className="text-xs text-danger mt-1">{error}</p>
                                             </div>
                                         </div>
                                     )}
                                 </div>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </div>
                 )}
 
                 {/* Generated Event Preview */}
                 {generatedEvent && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
+                    <div
                         className="space-y-6"
                     >
                         {/* Cover Images Selection */}
                         <Card variant="glass">
                                 <CardHeader>
                                     <CardTitle className="flex items-center gap-2">
-                                        <ImageIcon className="w-6 h-6 text-primary" />
-                                        Choose Your Event Cover
+                                        Cover image
                                     </CardTitle>
                                     <CardDescription>
                                         {generatedEvent.aiGeneratedBanner
@@ -469,10 +441,7 @@ export default function CreateEventPage() {
                                                 key="ai-banner"
                                                 type="button"
                                                 onClick={() => setSelectedImageIndex(AI_BANNER)}
-                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === AI_BANNER
-                                                    ? 'border-primary ring-2 ring-primary/50'
-                                                    : 'border-white/10 hover:border-white/30'
-                                                    }`}
+                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === AI_BANNER ? 'border-primary ring-2 ring-ink/20' : 'border-line hover:border-[#B9BDC9]' }`}
                                             >
                                                 <img
                                                     src={`data:image/png;base64,${generatedEvent.aiGeneratedBanner.imageData}`}
@@ -480,18 +449,17 @@ export default function CreateEventPage() {
                                                     className="w-full h-full object-cover"
                                                 />
                                                 {selectedImageIndex === AI_BANNER && (
-                                                    <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                                    <div className="absolute inset-0 bg-mist flex items-center justify-center">
                                                         <div className="bg-primary rounded-full p-2">
-                                                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <svg className="w-4 h-4 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                                             </svg>
                                                         </div>
                                                     </div>
                                                 )}
                                                 <div className="absolute top-2 left-2">
-                                                    <span className="px-2 py-1 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full text-xs font-semibold text-white shadow-lg flex items-center gap-1">
-                                                        <Sparkles className="w-3 h-3" />
-                                                        AI Generated
+                                                    <span className="px-2 py-1 rounded-full text-xs font-semibold text-ink flex items-center gap-1 bg-ink">
+                                                        AI image
                                                     </span>
                                                 </div>
                                             </button>
@@ -503,10 +471,7 @@ export default function CreateEventPage() {
                                                 key={image.id}
                                                 type="button"
                                                 onClick={() => setSelectedImageIndex(index)}
-                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === index
-                                                    ? 'border-primary ring-2 ring-primary/50'
-                                                    : 'border-white/10 hover:border-white/30'
-                                                    }`}
+                                                className={`relative aspect-video rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === index ? 'border-primary ring-2 ring-ink/20' : 'border-line hover:border-[#B9BDC9]' }`}
                                             >
                                                 <img
                                                     src={image.thumb}
@@ -514,9 +479,9 @@ export default function CreateEventPage() {
                                                     className="w-full h-full object-cover"
                                                 />
                                                 {selectedImageIndex === index && (
-                                                    <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                                    <div className="absolute inset-0 bg-mist flex items-center justify-center">
                                                         <div className="bg-primary rounded-full p-2">
-                                                            <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                            <svg className="w-4 h-4 text-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                                             </svg>
                                                         </div>
@@ -530,10 +495,7 @@ export default function CreateEventPage() {
                                         {/* Upload your own */}
                                         <label
                                             htmlFor="ai-image-upload"
-                                            className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-all flex items-center justify-center ${selectedImageIndex === UPLOADED_IMAGE
-                                                ? 'border-primary ring-2 ring-primary/50'
-                                                : 'border-white/20 hover:border-white/40'
-                                                }`}
+                                            className={`relative aspect-video rounded-lg overflow-hidden border-2 border-dashed cursor-pointer transition-all flex items-center justify-center ${selectedImageIndex === UPLOADED_IMAGE ? 'border-primary ring-2 ring-ink/20' : 'border-line hover:border-[#B9BDC9]' }`}
                                         >
                                             <input
                                                 id="ai-image-upload"
@@ -571,20 +533,20 @@ export default function CreateEventPage() {
                             <Card variant="glass">
                                 <CardHeader>
                                     <CardTitle className="flex items-center justify-between">
-                                        <span>Event Details</span>
-                                        <span className="text-sm font-normal text-primary">✨ AI Generated</span>
+                                        <span>Event details</span>
+                                        <span className="text-sm font-normal text-slate">Drafted by AI. Check before publishing.</span>
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-6">
                                     {/* Title */}
                                     <div>
-                                        <label className="text-sm font-medium text-text-secondary mb-2 block">Event Title</label>
+                                        <label className="text-sm font-medium text-text-secondary mb-2 block">Title</label>
                                         <input
                                             type="text"
                                             name="title"
                                             defaultValue={generatedEvent.title}
                                             required
-                                            className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-xl font-bold"
+                                            className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink text-xl font-bold"
                                         />
                                     </div>
 
@@ -595,7 +557,7 @@ export default function CreateEventPage() {
                                             name="description"
                                             defaultValue={generatedEvent.description}
                                             required
-                                            className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white h-32 resize-none"
+                                            className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink h-32 resize-none"
                                         />
                                     </div>
 
@@ -606,7 +568,7 @@ export default function CreateEventPage() {
                                     </div>
 
                                     {/* Quick Form */}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-line">
                                         <div>
                                             <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                                 <MapPin className="w-4 h-4" />
@@ -618,7 +580,7 @@ export default function CreateEventPage() {
                                                 placeholder="Hyderabad"
                                                 defaultValue={generatedEvent.suggestedLocation.city}
                                                 required
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
@@ -632,20 +594,20 @@ export default function CreateEventPage() {
                                                 placeholder="India"
                                                 defaultValue={generatedEvent.suggestedLocation.country}
                                                 required
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
                                             <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                                 <Calendar className="w-4 h-4" />
-                                                Start Date & Time
+                                                Starts
                                             </label>
                                             <input
                                                 type="datetime-local"
                                                 name="startTime"
                                                 defaultValue={toLocalInputValue(generatedEvent.suggestedDate)}
                                                 required
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
@@ -658,7 +620,7 @@ export default function CreateEventPage() {
                                                 name="capacity"
                                                 placeholder="100"
                                                 defaultValue={generatedEvent.suggestedCapacity || ''}
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
@@ -673,16 +635,16 @@ export default function CreateEventPage() {
                                                 defaultValue="0"
                                                 step="0.01"
                                                 min="0"
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                     </div>
 
                                     {/* Error Message (shown next to the submit button) */}
                                     {error && (
-                                        <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg" role="alert">
-                                            <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                                            <p className="text-sm text-red-300">{error}</p>
+                                        <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-200 rounded-lg" role="alert">
+                                            <AlertCircle className="w-5 h-5 text-danger flex-shrink-0 mt-0.5" />
+                                            <p className="text-sm text-danger">{error}</p>
                                         </div>
                                     )}
 
@@ -690,7 +652,7 @@ export default function CreateEventPage() {
                                     <div className="flex gap-3 pt-4">
                                         <Button
                                             type="button"
-                                            variant="gradient"
+                                            variant="default"
                                             size="lg"
                                             className="flex-1"
                                             onClick={handleCreateEvent}
@@ -699,10 +661,10 @@ export default function CreateEventPage() {
                                             {isCreating ? (
                                                 <>
                                                     <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                                                    Creating Event...
+                                                    Publishing…
                                                 </>
                                             ) : (
-                                                'Create Event'
+                                                'Publish event'
                                             )}
                                         </Button>
                                         <Button
@@ -712,38 +674,34 @@ export default function CreateEventPage() {
                                             onClick={() => setGeneratedEvent(null)}
                                             disabled={isCreating}
                                         >
-                                            Start Over
+                                            Start over
                                         </Button>
                                     </div>
                                 </CardContent>
                             </Card>
                         </form>
-                    </motion.div>
+                    </div>
                 )}
 
                 {/* Manual Creation Form */}
                 {creationMode === 'manual' && (
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2 }}
+                    <div
                     >
                         <Card variant="glass">
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
-                                    <Edit3 className="w-6 h-6 text-primary" />
-                                    Create Event Manually
+                                    Event details
                                 </CardTitle>
                                 <CardDescription>
-                                    Fill in all the details for your event
+                                    Fields marked * are required.
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
                                 <form onSubmit={handleManualEventCreate} className="space-y-6">
-                                    {/* Event Title */}
+                                    {/* Title */}
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block">
-                                            Event Title *
+                                            Title *
                                         </label>
                                         <input
                                             type="text"
@@ -755,12 +713,11 @@ export default function CreateEventPage() {
                                                     setValidationErrors({ ...validationErrors, title: '' });
                                                 }
                                             }}
-                                            placeholder="e.g., Tech Conference 2024"
-                                            className={`w-full px-4 py-3 bg-bg-secondary/50 border rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white ${validationErrors.title ? 'border-red-500' : 'border-white/10'
-                                                }`}
+                                            placeholder="Indie Music Night"
+                                            className={`w-full px-4 py-3 bg-white border rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink ${validationErrors.title ? 'border-danger' : 'border-line' }`}
                                         />
                                         {validationErrors.title && (
-                                            <p className="text-red-400 text-sm mt-1">{validationErrors.title}</p>
+                                            <p className="text-danger text-sm mt-1">{validationErrors.title}</p>
                                         )}
                                     </div>
 
@@ -775,7 +732,7 @@ export default function CreateEventPage() {
                                             onChange={(e) => setManualFormData({ ...manualFormData, description: e.target.value })}
                                             placeholder="Describe your event..."
                                             rows={4}
-                                            className="w-full px-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white resize-none"
+                                            className="w-full px-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink resize-none"
                                         />
                                     </div>
 
@@ -804,7 +761,7 @@ export default function CreateEventPage() {
                                                 value={manualFormData.city}
                                                 onChange={(e) => setManualFormData({ ...manualFormData, city: e.target.value })}
                                                 placeholder="San Francisco"
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
@@ -817,15 +774,15 @@ export default function CreateEventPage() {
                                                 value={manualFormData.country}
                                                 onChange={(e) => setManualFormData({ ...manualFormData, country: e.target.value })}
                                                 placeholder="USA"
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                     </div>
 
-                                    {/* Location Type */}
+                                    {/* Format */}
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block">
-                                            Location Type *
+                                            Format *
                                         </label>
                                         <div className="flex gap-3">
                                             {(['physical', 'virtual', 'hybrid'] as const).map((type) => (
@@ -833,10 +790,7 @@ export default function CreateEventPage() {
                                                     key={type}
                                                     type="button"
                                                     onClick={() => setManualFormData({ ...manualFormData, locationType: type })}
-                                                    className={`px-4 py-2 rounded-lg capitalize transition-all ${manualFormData.locationType === type
-                                                        ? 'bg-primary text-white'
-                                                        : 'glass text-text-secondary hover:text-white'
-                                                        }`}
+                                                    className={`px-4 py-2 rounded-lg capitalize transition-all ${manualFormData.locationType === type ? 'bg-primary text-white' : 'glass text-text-secondary hover:text-ink' }`}
                                                 >
                                                     {type}
                                                 </button>
@@ -849,14 +803,14 @@ export default function CreateEventPage() {
                                         <div>
                                             <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                                 <Calendar className="w-4 h-4" />
-                                                Start Date & Time *
+                                                Starts *
                                             </label>
                                             <input
                                                 type="datetime-local"
                                                 required
                                                 value={manualFormData.startTime}
                                                 onChange={(e) => setManualFormData({ ...manualFormData, startTime: e.target.value })}
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                         <div>
@@ -870,7 +824,7 @@ export default function CreateEventPage() {
                                                 onChange={(e) => setManualFormData({ ...manualFormData, capacity: e.target.value })}
                                                 placeholder="100"
                                                 min="1"
-                                                className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                                className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                             />
                                         </div>
                                     </div>
@@ -888,7 +842,7 @@ export default function CreateEventPage() {
                                             placeholder="0 for free"
                                             min="0"
                                             step="0.01"
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
 
@@ -896,10 +850,9 @@ export default function CreateEventPage() {
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                             <Upload className="w-4 h-4" />
-                                            Event Banner *
+                                            Cover image *
                                         </label>
-                                        <div className={`border-2 border-dashed rounded-lg p-8 text-center hover:border-primary/50 transition-all cursor-pointer ${validationErrors.uploadedImage ? 'border-red-500' : 'border-white/20'
-                                            }`}>
+                                        <div className={`border-2 border-dashed rounded-lg p-8 text-center hover:border-ink transition-all cursor-pointer ${validationErrors.uploadedImage ? 'border-danger' : 'border-line' }`}>
                                             <input
                                                 type="file"
                                                 accept="image/*"
@@ -940,17 +893,17 @@ export default function CreateEventPage() {
                                             </label>
                                         </div>
                                         {validationErrors.uploadedImage && (
-                                            <p className="text-red-400 text-sm mt-1">{validationErrors.uploadedImage}</p>
+                                            <p className="text-danger text-sm mt-1">{validationErrors.uploadedImage}</p>
                                         )}
                                     </div>
 
                                     {/* Error Message */}
                                     {error && (
-                                        <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
-                                            <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                        <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-200 rounded-lg">
+                                            <AlertCircle className="w-5 h-5 text-danger flex-shrink-0 mt-0.5" />
                                             <div className="flex-1">
-                                                <p className="text-sm text-red-400 font-medium">Error</p>
-                                                <p className="text-xs text-red-300 mt-1">{error}</p>
+                                                <p className="text-sm text-danger font-medium">Error</p>
+                                                <p className="text-xs text-danger mt-1">{error}</p>
                                             </div>
                                         </div>
                                     )}
@@ -959,7 +912,7 @@ export default function CreateEventPage() {
                                     <div className="flex gap-3 pt-4">
                                         <Button
                                             type="submit"
-                                            variant="gradient"
+                                            variant="default"
                                             size="lg"
                                             className="flex-1"
                                             disabled={isCreating}
@@ -967,17 +920,17 @@ export default function CreateEventPage() {
                                             {isCreating ? (
                                                 <>
                                                     <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                                                    Creating Event...
+                                                    Publishing…
                                                 </>
                                             ) : (
-                                                'Create Event'
+                                                'Publish event'
                                             )}
                                         </Button>
                                     </div>
                                 </form>
                             </CardContent>
                         </Card>
-                    </motion.div>
+                    </div>
                 )}
             </div>
         </div>

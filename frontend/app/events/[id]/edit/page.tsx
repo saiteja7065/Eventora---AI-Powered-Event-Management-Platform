@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, Calendar, MapPin, Users, IndianRupee, AlertCircle, Save, X, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { getEventById, updateEvent } from '@/lib/api-client';
 import Link from 'next/link';
+import AppHeader from '@/components/layout/AppHeader';
 import CategoryPicker from '@/components/CategoryPicker';
 import { toLocalInputValue } from '@/lib/utils';
 import { normalizeCategories } from '@eventora/shared';
@@ -190,16 +190,16 @@ export default function EditEventPage() {
                 <Card variant="glass" className="max-w-md w-full">
                     <CardContent className="pt-6">
                         <div className="flex items-start gap-3 mb-6">
-                            <AlertCircle className="w-6 h-6 text-red-500 flex-shrink-0 mt-0.5" />
+                            <AlertCircle className="w-6 h-6 text-danger flex-shrink-0 mt-0.5" />
                             <div>
-                                <h3 className="font-semibold text-red-400 mb-1">Error Loading Event</h3>
-                                <p className="text-sm text-red-300">{error}</p>
+                                <h3 className="font-semibold text-danger mb-1">Error Loading Event</h3>
+                                <p className="text-sm text-danger">{error}</p>
                             </div>
                         </div>
                         <Link href="/dashboard">
                             <Button variant="gradient" className="w-full">
                                 <ArrowLeft className="w-4 h-4 mr-2" />
-                                Back to Dashboard
+                                Back to my events
                             </Button>
                         </Link>
                     </CardContent>
@@ -209,44 +209,38 @@ export default function EditEventPage() {
     }
 
     return (
-        <div className="min-h-screen bg-bg-primary py-12 px-4">
-            {/* Background Effects */}
-            <div className="mesh-background" />
+        <div className="min-h-screen bg-bg-primary pb-16">
+            <AppHeader />
 
-            <div className="container mx-auto max-w-4xl relative z-10">
+            <div className="max-w-[860px] mx-auto px-6 pt-8">
                 {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
+                <div
                     className="mb-8"
                 >
-                    <Link href="/dashboard" className="inline-flex items-center text-text-secondary hover:text-white mb-4 transition-colors">
+                    <Link href="/dashboard" className="inline-flex items-center text-text-secondary hover:text-ink mb-4 transition-colors">
                         <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Dashboard
+                        Back to my events
                     </Link>
                     <h1 className="text-4xl md:text-5xl font-bold mb-2">
-                        <span className="gradient-text">Edit Event</span>
+                        Edit event
                     </h1>
-                    <p className="text-text-secondary">Update your event details</p>
-                </motion.div>
+                    <p className="text-text-secondary">Changes are visible to attendees as soon as you save.</p>
+                </div>
 
                 {/* Edit Form */}
-                <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
+                <div
                 >
                     <form onSubmit={handleSubmit}>
                         <Card variant="glass">
                             <CardHeader>
-                                <CardTitle>Event Details</CardTitle>
-                                <CardDescription>Make changes to your event information</CardDescription>
+                                <CardTitle>Event details</CardTitle>
+                                <CardDescription>Fields marked * are required.</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-6">
-                                {/* Event Title */}
+                                {/* Title */}
                                 <div>
                                     <label className="text-sm font-medium text-text-secondary mb-2 block">
-                                        Event Title *
+                                        Title *
                                     </label>
                                     <input
                                         type="text"
@@ -259,11 +253,10 @@ export default function EditEventPage() {
                                             }
                                         }}
                                         placeholder="e.g., Tech Conference 2024"
-                                        className={`w-full px-4 py-3 bg-bg-secondary/50 border rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white text-xl font-bold ${validationErrors.title ? 'border-red-500' : 'border-white/10'
-                                            }`}
+                                        className={`w-full px-4 py-3 bg-white border rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink text-xl font-bold ${validationErrors.title ? 'border-danger' : 'border-line' }`}
                                     />
                                     {validationErrors.title && (
-                                        <p className="text-red-400 text-sm mt-1">{validationErrors.title}</p>
+                                        <p className="text-danger text-sm mt-1">{validationErrors.title}</p>
                                     )}
                                 </div>
 
@@ -278,11 +271,10 @@ export default function EditEventPage() {
                                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                         placeholder="Describe your event..."
                                         rows={4}
-                                        className={`w-full px-4 py-3 bg-bg-secondary/50 border rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white resize-none ${validationErrors.description ? 'border-red-500' : 'border-white/10'
-                                            }`}
+                                        className={`w-full px-4 py-3 bg-white border rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink resize-none ${validationErrors.description ? 'border-danger' : 'border-line' }`}
                                     />
                                     {validationErrors.description && (
-                                        <p className="text-red-400 text-sm mt-1">{validationErrors.description}</p>
+                                        <p className="text-danger text-sm mt-1">{validationErrors.description}</p>
                                     )}
                                 </div>
 
@@ -298,10 +290,10 @@ export default function EditEventPage() {
                                     />
                                 </div>
 
-                                {/* Location Type */}
+                                {/* Format */}
                                 <div>
                                     <label className="text-sm font-medium text-text-secondary mb-2 block">
-                                        Location Type *
+                                        Format *
                                     </label>
                                     <div className="flex gap-3">
                                         {(['physical', 'virtual', 'hybrid'] as const).map((type) => (
@@ -309,10 +301,7 @@ export default function EditEventPage() {
                                                 key={type}
                                                 type="button"
                                                 onClick={() => setFormData({ ...formData, locationType: type })}
-                                                className={`px-4 py-2 rounded-lg capitalize transition-all ${formData.locationType === type
-                                                        ? 'bg-primary text-white'
-                                                        : 'glass text-text-secondary hover:text-white'
-                                                    }`}
+                                                className={`px-4 py-2 rounded-lg capitalize transition-all ${formData.locationType === type ? 'bg-primary text-white' : 'glass text-text-secondary hover:text-ink' }`}
                                             >
                                                 {type}
                                             </button>
@@ -321,7 +310,7 @@ export default function EditEventPage() {
                                 </div>
 
                                 {/* Location & Date Grid */}
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-white/10">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-line">
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                             <MapPin className="w-4 h-4" />
@@ -333,7 +322,7 @@ export default function EditEventPage() {
                                             value={formData.city}
                                             onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                                             placeholder="San Francisco"
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
                                     <div>
@@ -346,36 +335,36 @@ export default function EditEventPage() {
                                             value={formData.country}
                                             onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                                             placeholder="USA"
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                             <Calendar className="w-4 h-4" />
-                                            Start Date & Time *
+                                            Starts *
                                         </label>
                                         <input
                                             type="datetime-local"
                                             required
                                             value={formData.startTime}
                                             onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                             <Calendar className="w-4 h-4" />
-                                            End Date & Time *
+                                            Ends *
                                         </label>
                                         <input
                                             type="datetime-local"
                                             required
                                             value={formData.endTime}
                                             onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                         {validationErrors.endTime && (
-                                            <p className="text-red-400 text-sm mt-1">{validationErrors.endTime}</p>
+                                            <p className="text-danger text-sm mt-1">{validationErrors.endTime}</p>
                                         )}
                                     </div>
                                     <div>
@@ -389,13 +378,13 @@ export default function EditEventPage() {
                                             onChange={(e) => setFormData({ ...formData, capacity: e.target.value })}
                                             placeholder="100"
                                             min="1"
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
                                     <div>
                                         <label className="text-sm font-medium text-text-secondary mb-2 block flex items-center gap-2">
                                             <IndianRupee className="w-4 h-4" />
-                                            Ticket Price (₹)
+                                            Ticket price (₹)
                                         </label>
                                         <input
                                             type="number"
@@ -404,18 +393,18 @@ export default function EditEventPage() {
                                             placeholder="0 for free"
                                             step="0.01"
                                             min="0"
-                                            className="w-full px-4 py-2 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 text-white"
+                                            className="w-full px-4 py-2 bg-white border border-line rounded-lg focus:outline-none focus:border-ink text-ink"
                                         />
                                     </div>
                                 </div>
 
                                 {/* Error Message */}
                                 {error && (
-                                    <div className="flex items-start gap-2 p-4 bg-red-500/10 border border-red-500/30 rounded-lg">
-                                        <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                                    <div className="flex items-start gap-2 p-4 bg-red-50 border border-red-200 rounded-lg">
+                                        <AlertCircle className="w-5 h-5 text-danger flex-shrink-0 mt-0.5" />
                                         <div className="flex-1">
-                                            <p className="text-sm text-red-400 font-medium">Error</p>
-                                            <p className="text-xs text-red-300 mt-1">{error}</p>
+                                            <p className="text-sm text-danger font-medium">Error</p>
+                                            <p className="text-xs text-danger mt-1">{error}</p>
                                         </div>
                                     </div>
                                 )}
@@ -437,7 +426,7 @@ export default function EditEventPage() {
                                         ) : (
                                             <>
                                                 <Save className="w-5 h-5 mr-2" />
-                                                Save Changes
+                                                Save changes
                                             </>
                                         )}
                                     </Button>
@@ -455,7 +444,7 @@ export default function EditEventPage() {
                             </CardContent>
                         </Card>
                     </form>
-                </motion.div>
+                </div>
             </div>
         </div>
     );

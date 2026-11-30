@@ -3,12 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { Calendar, MapPin, Clock, Loader2, Ticket, ArrowLeft } from 'lucide-react';
+import { Calendar, MapPin, Clock, Loader2, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { getMyRegistrations, cancelRegistration } from '@/lib/api-client';
 import Link from 'next/link';
+import AppHeader from '@/components/layout/AppHeader';
 import { formatTimeRange } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -92,75 +92,67 @@ export default function MyRegistrationsPage() {
     if (authLoading || loading) {
         return (
             <div className="min-h-screen bg-bg-primary flex items-center justify-center">
-                <div className="mesh-background" />
                 <div className="relative z-10 text-center">
                     <Loader2 className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
-                    <p className="text-text-secondary">Loading your registrations...</p>
+                    <p className="text-text-secondary">Loading your tickets…</p>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-bg-primary">
-            <div className="mesh-background" />
+        <div className="min-h-screen bg-bg-primary pb-16">
+            <AppHeader />
 
             <div className="relative z-10">
                 {/* Header */}
-                <div className="container mx-auto px-4 py-6">
+                <div className="max-w-[1200px] mx-auto px-6 pt-8 pb-6">
                     <Link
                         href="/dashboard"
                         className="inline-flex items-center text-text-secondary hover:text-primary transition-colors mb-6"
                     >
                         <ArrowLeft className="w-4 h-4 mr-2" />
-                        Back to Dashboard
+                        Browse events
                     </Link>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
+                    <div
                     >
                         <h1 className="text-4xl md:text-5xl font-bold mb-2">
-                            <span className="gradient-text">My Registrations</span>
+                            <span className="gradient-text">My tickets</span>
                         </h1>
                         <p className="text-xl text-text-secondary">
-                            Events you've registered to attend
+                            Events you’ve registered for.
                         </p>
-                    </motion.div>
+                    </div>
                 </div>
 
                 {/* Content */}
-                <div className="container mx-auto px-4 pb-12">
+                <div className="max-w-[1200px] mx-auto px-6 pb-12">
                     {error && (
-                        <Card variant="glass" className="p-6 mb-6 bg-red-500/10 border-red-500/20">
-                            <p className="text-red-400">{error}</p>
+                        <Card variant="glass" className="p-6 mb-6 bg-red-50 border-red-500/20">
+                            <p className="text-danger">{error}</p>
                         </Card>
                     )}
 
                     {registrations.length === 0 ? (
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
+                        <div
                         >
                             <Card variant="glass" className="p-12 text-center">
                                 <div className="max-w-md mx-auto">
-                                    <div className="w-20 h-20 rounded-full gradient-primary flex items-center justify-center mx-auto mb-6">
-                                        <Ticket className="w-10 h-10 text-white" />
-                                    </div>
                                     <h2 className="text-2xl font-bold mb-4">
-                                        No Registrations Yet
+                                        No tickets yet
                                     </h2>
                                     <p className="text-text-secondary mb-6">
-                                        You haven't registered for any events. Explore events and register to get started!
+                                        When you register for an event, your ticket shows up here.
                                     </p>
                                     <Link href="/events/discover">
                                         <Button variant="gradient" size="lg">
-                                            Discover Events
+                                            Browse events
                                         </Button>
                                     </Link>
                                 </div>
                             </Card>
-                        </motion.div>
+                        </div>
                     ) : (
                         <>
                             <div className="mb-6 text-text-secondary">
@@ -173,11 +165,8 @@ export default function MyRegistrationsPage() {
                                     const isPastEvent = new Date(event.endTime) < new Date();
 
                                     return (
-                                        <motion.div
+                                        <div
                                             key={registration.id}
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ delay: index * 0.05 }}
                                         >
                                             <Card variant="glass" className="overflow-hidden">
                                                 <div className="flex flex-col md:flex-row">
@@ -192,7 +181,7 @@ export default function MyRegistrationsPage() {
                                                         />
                                                         {isPastEvent && (
                                                             <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                                                <span className="text-white font-semibold px-4 py-2 bg-gray-500/80 rounded">
+                                                                <span className="text-ink font-semibold px-4 py-2 bg-gray-500/80 rounded">
                                                                     Past Event
                                                                 </span>
                                                             </div>
@@ -232,7 +221,7 @@ export default function MyRegistrationsPage() {
 
                                                         {/* Registration Info */}
                                                         <div className="mb-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
-                                                            <p className="text-sm text-green-400">
+                                                            <p className="text-sm text-leaf">
                                                                 ✓ Registered on {new Date(registration.registeredAt).toLocaleDateString()}
                                                             </p>
                                                         </div>
@@ -248,7 +237,7 @@ export default function MyRegistrationsPage() {
                                                             {!isPastEvent && (
                                                                 <Button
                                                                     variant="ghost"
-                                                                    className="text-red-400 hover:text-red-300"
+                                                                    className="text-danger hover:text-red-800"
                                                                     onClick={() => handleCancelRegistration(event.id, event.title)}
                                                                     disabled={cancellingId === event.id}
                                                                 >
@@ -266,7 +255,7 @@ export default function MyRegistrationsPage() {
                                                     </div>
                                                 </div>
                                             </Card>
-                                        </motion.div>
+                                        </div>
                                     );
                                 })}
                             </div>

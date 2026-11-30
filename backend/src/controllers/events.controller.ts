@@ -126,10 +126,16 @@ export async function getEvents(req: Request, res: Response) {
                     capacity: true,
                     locationType: true,
                     creator: creatorSelect,
+                    _count: { select: { registrations: { where: { status: 'CONFIRMED' } } } },
                 },
             }),
             prisma.event.count({ where }),
         ]);
+
+        const eventsWithCounts = events.map(({ _count, ...event }) => ({
+            ...event,
+            registeredCount: _count.registrations,
+        }));
 
         const totalPages = Math.ceil(total / q.limit);
 
@@ -137,7 +143,7 @@ export async function getEvents(req: Request, res: Response) {
         res.status(200).json({
             success: true,
             data: {
-                events,
+                events: eventsWithCounts,
                 pagination: { page: q.page, limit: q.limit, total, totalPages, hasMore: q.page < totalPages },
             },
         });

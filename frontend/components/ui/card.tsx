@@ -2,36 +2,25 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+    /** Kept for compatibility; every variant is now a plain bordered surface. */
     variant?: "default" | "gradient" | "glass"
     hover?: boolean
     glow?: boolean
 }
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-    ({ className, variant = "default", hover = true, glow = false, ...props }, ref) => {
-        const variantClasses = {
-            default: "bg-bg-secondary border border-white/10",
-            gradient: "gradient-primary",
-            glass: "glass",
-        }
-
-        const hoverClasses = hover ? "hover:scale-[1.02] hover:shadow-2xl" : ""
-        const glowClasses = glow ? "glow-cyan" : ""
-
-        return (
-            <div
-                ref={ref}
-                className={cn(
-                    "rounded-xl p-6 transition-all duration-300",
-                    variantClasses[variant],
-                    hoverClasses,
-                    glowClasses,
-                    className
-                )}
-                {...props}
-            />
-        )
-    }
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    ({ className, variant = "default", hover = false, glow = false, ...props }, ref) => (
+        <div
+            ref={ref}
+            className={cn(
+                "rounded-xl border border-line bg-white p-6",
+                hover && "transition-colors hover:border-[#B9BDC9]",
+                className
+            )}
+            {...props}
+        />
+    )
 )
 Card.displayName = "Card"
 
@@ -41,7 +30,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
     <div
         ref={ref}
-        className={cn("flex flex-col space-y-1.5 mb-4", className)}
+        className={cn("flex flex-col gap-1 mb-5", className)}
         {...props}
     />
 ))
@@ -53,7 +42,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
     <h3
         ref={ref}
-        className={cn("text-2xl font-bold leading-none tracking-tight", className)}
+        className={cn("text-xl font-bold leading-tight tracking-tight text-ink", className)}
         {...props}
     />
 ))
@@ -65,7 +54,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
     <p
         ref={ref}
-        className={cn("text-sm text-text-secondary", className)}
+        className={cn("text-[15px] text-slate", className)}
         {...props}
     />
 ))
@@ -85,7 +74,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
     <div
         ref={ref}
-        className={cn("flex items-center mt-4 pt-4 border-t border-white/10", className)}
+        className={cn("flex items-center mt-5 pt-5 border-t border-line", className)}
         {...props}
     />
 ))

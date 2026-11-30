@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Sparkles, Mail, Lock, ArrowRight, Github, Chrome } from 'lucide-react';
+import { Mail, Lock, Github, Chrome } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 
@@ -55,48 +54,26 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-            {/* Animated Background */}
-            <div className="mesh-background" />
+        <div className="min-h-screen flex items-center justify-center p-4 bg-page">
 
-            {/* Floating Elements */}
-            <motion.div
-                animate={{ y: [0, -30, 0], rotate: [0, 10, 0] }}
-                transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute top-20 right-20 w-64 h-64 rounded-full gradient-primary opacity-10 blur-3xl"
-            />
-            <motion.div
-                animate={{ y: [0, 30, 0], rotate: [0, -10, 0] }}
-                transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-                className="absolute bottom-20 left-20 w-72 h-72 rounded-full gradient-secondary opacity-10 blur-3xl"
-            />
-
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5 }}
-                className="w-full max-w-md z-10"
+            <div
+                className="w-full max-w-md"
             >
                 {/* Logo */}
-                <Link href="/" className="flex items-center justify-center gap-2 mb-8 group">
-                    <div className="w-12 h-12 rounded-lg gradient-primary flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-                        <Sparkles className="w-7 h-7 text-white" />
-                    </div>
-                    <span className="text-3xl font-bold gradient-text">Eventora</span>
-                </Link>
+                <Link href="/" className="block text-center text-[28px] font-bold tracking-tight text-ink mb-8">Eventora</Link>
 
-                <Card variant="glass" className="backdrop-blur-xl">
+                <Card>
                     <CardHeader className="text-center">
-                        <CardTitle className="text-3xl font-bold">Welcome Back</CardTitle>
+                        <CardTitle className="text-[28px] font-bold">Sign in</CardTitle>
                         <CardDescription className="text-base">
-                            Sign in to manage your events
+                            Welcome back. Sign in to manage your events and tickets.
                         </CardDescription>
                     </CardHeader>
 
                     <CardContent>
                         {/* Error Message */}
                         {error && (
-                            <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/50 text-red-500 text-sm">
+                            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-500/50 text-danger text-sm">
                                 {error}
                             </div>
                         )}
@@ -112,7 +89,7 @@ export default function LoginPage() {
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         placeholder="your@email.com"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                     />
                                 </div>
@@ -128,17 +105,10 @@ export default function LoginPage() {
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         placeholder="••••••••"
-                                        className="w-full pl-11 pr-4 py-3 bg-bg-secondary/50 border border-white/10 rounded-lg focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all text-white placeholder:text-text-muted"
+                                        className="w-full pl-11 pr-4 py-3 bg-white border border-line rounded-lg focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10 transition-all text-ink placeholder:text-text-muted"
                                         required
                                     />
                                 </div>
-                            </div>
-
-                            {/* Forgot Password */}
-                            <div className="flex justify-end">
-                                <Link href="/forgot-password" className="text-sm text-primary hover:text-primary/80 transition-colors">
-                                    Forgot password?
-                                </Link>
                             </div>
 
                             {/* Submit Button */}
@@ -151,14 +121,11 @@ export default function LoginPage() {
                             >
                                 {isLoading ? (
                                     <>
-                                        <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                                        <div className="w-5 h-5 border-2 border-line border-t-white rounded-full animate-spin mr-2" />
                                         Signing in...
                                     </>
                                 ) : (
-                                    <>
-                                        Sign In
-                                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                                    </>
+                                    <>Sign in</>
                                 )}
                             </Button>
                         </form>
@@ -166,10 +133,10 @@ export default function LoginPage() {
                         {/* Divider */}
                         <div className="relative my-6">
                             <div className="absolute inset-0 flex items-center">
-                                <div className="w-full border-t border-white/10"></div>
+                                <div className="w-full border-t border-line"></div>
                             </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-bg-secondary px-2 text-text-muted">Or continue with</span>
+                            <div className="relative flex justify-center text-sm">
+                                <span className="bg-white px-2 text-slate">or continue with</span>
                             </div>
                         </div>
 
@@ -198,13 +165,13 @@ export default function LoginPage() {
                         {/* Sign Up Link */}
                         <p className="text-center text-sm text-text-secondary mt-6">
                             Don't have an account?{' '}
-                            <Link href="/register" className="text-primary hover:text-primary/80 font-semibold transition-colors">
+                            <Link href="/register" className="text-primary hover:text-ink font-semibold transition-colors">
                                 Sign up
                             </Link>
                         </p>
                     </CardContent>
                 </Card>
-            </motion.div>
+            </div>
         </div>
     );
 }

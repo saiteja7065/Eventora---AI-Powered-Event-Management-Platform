@@ -33,10 +33,7 @@ export default function CategoryPicker({ value, onChange, max = 5, error }: Cate
                             onClick={() => toggle(category.id)}
                             disabled={disabled}
                             aria-pressed={selected}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-all ${selected
-                                ? 'bg-primary/20 border-primary text-white'
-                                : 'glass border-white/10 text-text-secondary hover:text-white hover:border-white/30'
-                                } ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm border transition-all ${selected ? 'bg-mist border-primary text-ink' : 'glass border-line text-text-secondary hover:text-ink hover:border-[#B9BDC9]' } ${disabled ? 'opacity-40 cursor-not-allowed' : ''}`}
                         >
                             {selected && <Check className="w-3.5 h-3.5" />}
                             {category.label}
@@ -47,7 +44,7 @@ export default function CategoryPicker({ value, onChange, max = 5, error }: Cate
             <p className="text-xs text-text-muted mt-2">
                 {value.length}/{max} selected
             </p>
-            {error && <p className="text-red-400 text-sm mt-1">{error}</p>}
+            {error && <p className="text-danger text-sm mt-1">{error}</p>}
         </div>
     );
 }
