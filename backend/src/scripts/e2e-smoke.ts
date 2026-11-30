@@ -69,6 +69,7 @@ const inDays = (days: number, hour = 10) => {
 
 async function main() {
     const createdEventIds: string[] = [];
+    let uploadedUrl: string | null = null;
 
     console.log(`\nEventora E2E smoke test → ${API}\n`);
     const organizer = await login(process.env.TEST_ORGANIZER_EMAIL!, process.env.TEST_ORGANIZER_PASSWORD!);
@@ -138,7 +139,14 @@ async function main() {
         const form = new FormData();
         form.append('image', new Blob([png], { type: 'image/png' }), 'cover.png');
         const upload = await call('POST', '/api/events/upload-image', organizer, form);
-        check('Upload cover image', upload.status === 200 && upload.body?.data?.url?.startsWith('/uploads/events/'), upload.body);
+        check('Upload cover image to Supabase Storage', upload.status === 200 && /^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\//.test(upload.body?.data?.url ?? ''), upload.body);
+        uploadedUrl = upload.body?.data?.url ?? null;
+        const fetched = upload.body?.data?.url ? await fetch(upload.body.data.url) : null;
+        check('Uploaded image is publicly reachable', fetched?.status === 200 && fetched.headers.get('content-type') === 'image/png', fetched?.status);
+        const fakeForm = new FormData();
+        fakeForm.append('image', new Blob(['<script>alert(1)</script>'], { type: 'image/png' }), 'fake.png');
+        const fake = await call('POST', '/api/events/upload-image', organizer, fakeForm);
+        check('File pretending to be a PNG rejected (400)', fake.status === 400, fake.body);
         const badForm = new FormData();
         badForm.append('image', new Blob(['not an image'], { type: 'text/plain' }), 'x.txt');
         const badUpload = await call('POST', '/api/events/upload-image', organizer, badForm);
@@ -148,7 +156,7 @@ async function main() {
             title: 'Indie Music Night',
             description: 'An evening of live indie bands and good vibes.',
             categories: ['music'],
-            coverImage: { url: `${API}${upload.body?.data?.url}`, alt: 'Indie Music Night', source: 'upload' },
+            coverImage: { url: upload.body?.data?.url, alt: 'Indie Music Night', source: 'upload' },
             locationType: 'physical',
             city: 'Bangalore',
             country: 'India',
@@ -290,6 +298,14 @@ async function main() {
         if (createdEventIds.length) {
             const gone = await call('GET', `/api/events/${createdEventIds[0]}`);
             check('Organizer deletes events (cleanup)', gone.status === 404);
+        }
+        if (uploadedUrl) {
+            let status = 0;
+            for (let i = 0; i < 10 && status !== 400 && status !== 404; i++) {
+                await new Promise((r) => setTimeout(r, 500));
+                status = (await fetch(`${uploadedUrl}?check=${Date.now()}`)).status; // bypass CDN cache
+            }
+            check('Deleting an event deletes its uploaded image', status === 400 || status === 404, status);
         }
     }
 

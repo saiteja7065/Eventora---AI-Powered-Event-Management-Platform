@@ -25,7 +25,15 @@ export const env = {
     port: Number(process.env.PORT) || 5000,
     nodeEnv: process.env.NODE_ENV || 'development',
     isDev: (process.env.NODE_ENV || 'development') === 'development',
-    frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+    /** First FRONTEND_URL entry: used for links in emails */
+    frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim(),
+    /** All allowed browser origins (FRONTEND_URL may be a comma-separated list) */
+    frontendOrigins: (process.env.FRONTEND_URL || 'http://localhost:3000')
+        .split(',')
+        .map((o) => o.trim().replace(/\/$/, ''))
+        .filter(Boolean),
+    /** Supabase Storage bucket for uploaded event images */
+    storageBucket: process.env.SUPABASE_STORAGE_BUCKET || 'event-images',
 
     supabaseUrl: required('SUPABASE_URL'),
     supabaseServiceKey: required('SUPABASE_SERVICE_KEY'),

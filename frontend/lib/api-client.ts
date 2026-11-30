@@ -98,7 +98,8 @@ export async function uploadEventImage(file: File): Promise<{ success: boolean; 
 
         return {
             success: true,
-            data: { url: `${API_URL}${data.data.url}` }
+            // Uploaded images are stored in Supabase Storage and returned as absolute URLs
+            data: { url: data.data.url.startsWith('http') ? data.data.url : `${API_URL}${data.data.url}` }
         };
     } catch (error: any) {
         console.error('API Error:', error);

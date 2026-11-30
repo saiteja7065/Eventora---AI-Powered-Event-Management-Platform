@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { trackImageDownload } from '../services/unsplash.service';
+import { storeEventImage, removeEventImage, UploadError } from '../services/storage.service';
+import { waitUntil } from '@vercel/functions';
 import {
     createEventSchema,
     updateEventSchema,
@@ -17,7 +19,7 @@ import {
 /** Unsplash API guidelines: tell Unsplash when one of its photos is chosen. */
 function notifyUnsplashIfUsed(cover?: { source: string; downloadUrl?: string }) {
     if (cover?.source === 'unsplash' && cover.downloadUrl) {
-        trackImageDownload(cover.downloadUrl).catch(() => {});
+        waitUntil(trackImageDownload(cover.downloadUrl).catch(() => {}));
     }
 }
 
@@ -32,15 +34,19 @@ export async function uploadEventImage(req: Request, res: Response) {
         return res.status(400).json({ success: false, error: 'No file uploaded' });
     }
 
-    res.status(200).json({
-        success: true,
-        data: {
-            url: `/uploads/events/${req.file.filename}`,
-            filename: req.file.filename,
-            size: req.file.size,
-            mimetype: req.file.mimetype,
-        },
-    });
+    try {
+        const stored = await storeEventImage(req.file.buffer, req.userId!);
+        res.status(200).json({
+            success: true,
+            data: { url: stored.url, size: req.file.size, mimetype: stored.type },
+        });
+    } catch (error) {
+        if (error instanceof UploadError) {
+            return res.status(400).json({ success: false, error: error.message });
+        }
+        console.error('❌ Image upload failed:', error);
+        res.status(500).json({ success: false, error: 'Couldn’t upload the image. Try again.' });
+    }
 }
 
 /**
@@ -222,6 +228,12 @@ export async function updateEvent(req: Request, res: Response) {
             },
         });
 
+        // A replaced uploaded cover is no longer referenced anywhere
+        const oldUrl = (existing.coverImage as { url?: string } | null)?.url;
+        if (data.coverImage && oldUrl && data.coverImage.url !== oldUrl) {
+            waitUntil(removeEventImage(oldUrl));
+        }
+
         res.json({ success: true, data: updatedEvent });
     } catch (error) {
         console.error('❌ Error updating event:', error);
@@ -245,6 +257,7 @@ export async function deleteEvent(req: Request, res: Response) {
         }
 
         await prisma.event.delete({ where: { id } });
+        waitUntil(removeEventImage((existing.coverImage as { url?: string } | null)?.url));
         res.json({ success: true, message: 'Event deleted successfully' });
     } catch (error) {
         console.error('❌ Error deleting event:', error);

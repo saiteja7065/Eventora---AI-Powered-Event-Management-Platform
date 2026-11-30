@@ -5,7 +5,7 @@
     "type": "module",
     "scripts": {
         "dev": "tsx watch src/index.ts",
-        "build": "tsc --noEmit",
+        "build": "prisma generate && tsc --noEmit",
         "start": "tsx src/index.ts",
         "prisma:generate": "prisma generate",
         "prisma:migrate": "prisma migrate dev",
@@ -13,13 +13,15 @@
         "db:normalize-categories": "tsx src/scripts/normalize-categories.ts",
         "db:push": "prisma db push && npm run db:rls",
         "db:rls": "prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma",
-        "test:e2e": "tsx src/scripts/e2e-smoke.ts"
+        "test:e2e": "tsx src/scripts/e2e-smoke.ts",
+        "postinstall": "prisma generate"
     },
     "dependencies": {
         "@eventora/shared": "*",
         "@huggingface/inference": "^4.13.5",
         "@prisma/client": "^6.1.0",
         "@supabase/supabase-js": "^2.90.1",
+        "@vercel/functions": "^3.12.0",
         "axios": "^1.13.2",
         "cors": "^2.8.5",
         "dotenv": "^16.4.7",

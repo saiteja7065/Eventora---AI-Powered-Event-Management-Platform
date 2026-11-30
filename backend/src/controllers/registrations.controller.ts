@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { waitUntil } from '@vercel/functions';
 import { issueTicket, presentTicket } from '../services/ticket.service';
 import { sendRegistrationConfirmation, sendOrganizerNotification, sendCancellationConfirmation } from '../services/email.service';
 
@@ -88,7 +89,8 @@ export async function registerForEvent(req: Request, res: Response) {
         );
 
         // Emails are sent in the background; they never block or fail the registration
-        notifyRegistration(eventId, userId, ticket.ticketNumber).catch((err) => console.error('Failed to send emails:', err));
+        // waitUntil keeps a serverless function alive until the emails are sent
+        waitUntil(notifyRegistration(eventId, userId, ticket.ticketNumber).catch((err) => console.error('Failed to send emails:', err)));
 
         res.status(reactivated ? 200 : 201).json({
             success: true,
@@ -139,7 +141,7 @@ export async function cancelRegistration(req: Request, res: Response) {
             await tx.ticket.updateMany({ where: { eventId, userId, status: 'ACTIVE' }, data: { status: 'CANCELLED' } });
         });
 
-        Promise.all([
+        waitUntil(Promise.all([
             prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
             prisma.event.findUnique({ where: { id: eventId } }),
         ])
@@ -148,7 +150,7 @@ export async function cancelRegistration(req: Request, res: Response) {
                     return sendCancellationConfirmation({ name: user.name || 'Event attendee', email: user.email }, event);
                 }
             })
-            .catch((err) => console.error('Failed to send cancellation email:', err));
+            .catch((err) => console.error('Failed to send cancellation email:', err)));
 
         res.status(200).json({ success: true, message: 'Registration cancelled successfully' });
     } catch (error) {

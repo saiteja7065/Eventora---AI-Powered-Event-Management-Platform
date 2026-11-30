@@ -16,13 +16,7 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: '**.supabase.co',
       },
-      {
-        // Uploaded images served by the local backend in development
-        protocol: 'http',
-        hostname: 'localhost',
-      },
     ],
-    dangerouslyAllowLocalIP: true, // Allow localhost images in development
   },
 };
 
