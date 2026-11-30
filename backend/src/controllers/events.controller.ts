@@ -154,7 +154,8 @@ export async function getEvents(req: Request, res: Response) {
 
         const totalPages = Math.ceil(total / q.limit);
 
-        res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
+        // Not CDN-cached: unpublished/deleted events and seat counts must update immediately
+        res.setHeader('Cache-Control', 'no-store');
         res.status(200).json({
             success: true,
             data: {
