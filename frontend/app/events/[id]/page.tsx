@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, Users, Globe, Share2, Loader2, CheckCircle, ScanLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/layout/AppHeader';
-import { getEventById, registerForEvent, cancelRegistration, getRegistrationStatus, getEventAttendees } from '@/lib/api-client';
+import { getEventById, recordEventView, registerForEvent, cancelRegistration, getRegistrationStatus, getEventAttendees } from '@/lib/api-client';
 import type { Event } from '@/types/event';
 import { useAuth } from '@/lib/auth-context';
 import AttendeesModal from '@/components/AttendeesModal';
@@ -45,6 +45,7 @@ export default function EventDetailPage() {
 
                 if (response.success && response.data) {
                     setEvent(response.data);
+                    recordEventView(eventId);
                 } else {
                     setError('Event not found');
                 }

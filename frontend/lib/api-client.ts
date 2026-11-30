@@ -804,3 +804,113 @@ export async function getCheckInSummary(eventId: string): Promise<{ success: boo
         return { success: false, error: error.message };
     }
 }
+
+// ─── Analytics ───────────────────────────────────────────────────────────────
+
+/** The viewer's IANA time zone, so "per day" means their calendar days. */
+function browserTimeZone(): string {
+    try {
+        return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch {
+        return 'UTC';
+    }
+}
+
+export interface DailyActivity {
+    date: string; // YYYY-MM-DD in the viewer's time zone
+    registrations: number;
+    cancellations: number;
+    views: number;
+}
+
+export interface PeriodCounts {
+    registrations: number;
+    cancellations: number;
+    views: number;
+}
+
+export interface OrganizerAnalytics {
+    timeZone: string;
+    period: { days: number; from: string; to: string };
+    totals: {
+        events: number;
+        upcoming: number;
+        registered: number;
+        views: number;
+        checkedIn: number;
+        pastRegistered: number;
+        ticketValue: number;
+    };
+    current: PeriodCounts;
+    previous: PeriodCounts;
+    daily: DailyActivity[];
+    categories: { category: string; registrations: number }[];
+    upcoming: { id: string; title: string; startTime: string; capacity: number | null; registered: number }[];
+    past: { id: string; title: string; startTime: string; registered: number; checkedIn: number }[];
+}
+
+export interface EventAnalytics {
+    timeZone: string;
+    event: {
+        id: string;
+        title: string;
+        status: string;
+        capacity: number | null;
+        ticketPrice: number;
+        startTime: string;
+        endTime: string;
+        city: string;
+        country: string;
+        hasStarted: boolean;
+        hasEnded: boolean;
+    };
+    totals: { views: number; registered: number; cancelled: number; checkedIn: number; ticketValue: number };
+    daily: (DailyActivity & { total: number })[];
+    arrivals: { at: string; count: number }[];
+    bucketMinutes: number;
+}
+
+async function getWithAuth<T>(path: string, fallbackError: string): Promise<{ success: boolean; data?: T; error?: string; status?: number }> {
+    try {
+        const token = await getAuthToken();
+        if (!token) return { success: false, error: 'Your session expired. Sign in again.', status: 401 };
+        const response = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) return { success: false, error: data.error || fallbackError, status: response.status };
+        return { success: true, data: data.data };
+    } catch {
+        return { success: false, error: 'Couldn’t reach the server. Check the connection.' };
+    }
+}
+
+/** Analytics across all of the signed-in organizer's events. */
+export function getOrganizerAnalytics(days: 7 | 30 | 90) {
+    const tz = encodeURIComponent(browserTimeZone());
+    return getWithAuth<OrganizerAnalytics>(`/api/events/analytics?days=${days}&tz=${tz}`, 'Couldn’t load analytics');
+}
+
+/** Analytics for one event (organizer only). */
+export function getEventAnalytics(eventId: string) {
+    const tz = encodeURIComponent(browserTimeZone());
+    return getWithAuth<EventAnalytics>(`/api/events/${eventId}/analytics?tz=${tz}`, 'Couldn’t load analytics for this event');
+}
+
+/** Count one page view per browser session (fire-and-forget; never throws). */
+export function recordEventView(eventId: string): void {
+    try {
+        const key = `eventora:viewed:${eventId}`;
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+        getAuthToken()
+            .then((token) =>
+                fetch(`${API_URL}/api/events/${eventId}/view`, {
+                    method: 'POST',
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    keepalive: true,
+                })
+            )
+            .catch(() => {});
+    } catch {
+        // sessionStorage unavailable (private mode etc.): skip counting
+    }
+}

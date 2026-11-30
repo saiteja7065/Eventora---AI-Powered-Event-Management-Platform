@@ -303,11 +303,20 @@ export async function getMyEvents(req: Request, res: Response) {
             },
         });
 
+        const viewTotals = events.length
+            ? await prisma.eventViewHour.groupBy({
+                by: ['eventId'],
+                where: { eventId: { in: events.map((e) => e.id) } },
+                _sum: { views: true },
+            })
+            : [];
+        const viewsBy = new Map(viewTotals.map((v) => [v.eventId, v._sum.views ?? 0]));
+
         const now = new Date();
         const eventsWithStats = events.map(({ _count, ...event }) => ({
             ...event,
             stats: {
-                views: 0, // Not tracked yet (analytics milestone)
+                views: viewsBy.get(event.id) ?? 0,
                 rsvps: _count.registrations,
                 isUpcoming: event.startTime > now,
                 isPast: event.endTime < now,

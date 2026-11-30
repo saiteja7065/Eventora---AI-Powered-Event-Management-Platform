@@ -13,3 +13,4 @@ ALTER TABLE public.registrations    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tickets          ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_analytics  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.event_view_hours ENABLE ROW LEVEL SECURITY;

@@ -11,6 +11,7 @@ import {
 import { authenticateUser, optionalAuth } from '../middleware/auth.middleware.js';
 import { rateLimit } from '../middleware/rateLimit.middleware.js';
 import { checkInTicket, getCheckInSummary } from '../controllers/checkin.controller.js';
+import { getEventAnalytics, getOrganizerAnalytics, recordEventView } from '../controllers/analytics.controller.js';
 import { uploadEventImage as uploadMiddleware } from '../middleware/upload.middleware.js';
 import {
     registerForEvent,
@@ -36,6 +37,9 @@ router.get('/my-events', authenticateUser, getMyEvents);
 // GET /api/events/my-registrations - Get user's registered events (requires auth)
 // IMPORTANT: Must be before /:id route to prevent route matching conflict
 router.get('/my-registrations', authenticateUser, getMyRegistrations);
+
+// GET /api/events/analytics - Analytics across the user's events (requires auth)
+router.get('/analytics', authenticateUser, getOrganizerAnalytics);
 
 // GET /api/events/:id - Get event by ID (public if published; drafts visible to their creator)
 router.get('/:id', optionalAuth, getEventById);
@@ -72,5 +76,11 @@ router.get('/:id/check-in', authenticateUser, getCheckInSummary);
 // POST /api/events/:id/check-in - Check in a ticket by QR code or ticket number
 // (rate limited to slow down guessing ticket numbers)
 router.post('/:id/check-in', authenticateUser, rateLimit({ windowMs: 60 * 1000, max: 120 }), checkInTicket);
+
+// Analytics
+// GET  /api/events/:id/analytics - One event's analytics (organizer only)
+router.get('/:id/analytics', authenticateUser, getEventAnalytics);
+// POST /api/events/:id/view - Count a page view (public; the page sends it once per visit)
+router.post('/:id/view', optionalAuth, rateLimit({ windowMs: 60 * 1000, max: 60 }), recordEventView);
 
 export default router;

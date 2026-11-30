@@ -86,6 +86,7 @@ model Event {
   tickets       Ticket[]
   registrations Registration[]
   analytics     EventAnalytics?
+  viewHours     EventViewHour[]
 
   @@index([creatorId])
   @@index([city])
@@ -201,6 +202,19 @@ model EventAnalytics {
   updatedAt DateTime @updatedAt
 
   @@map("event_analytics")
+}
+
+// Page views per event per hour (UTC hour start), for the organizer analytics dashboard.
+// Hourly rows stay small however many visits there are, and can be grouped into
+// days in any time zone.
+model EventViewHour {
+  eventId String
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  hour    DateTime
+  views   Int      @default(0)
+
+  @@id([eventId, hour])
+  @@map("event_view_hours")
 }
 
 // ============================================

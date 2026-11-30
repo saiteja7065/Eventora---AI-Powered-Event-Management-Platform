@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AppHeader from '@/components/layout/AppHeader';
+import DashboardTabs from '@/components/analytics/DashboardTabs';
 import { deleteEvent, getMyEvents } from '@/lib/api-client';
 import type { MyEvent } from '@/types/event';
 
@@ -81,6 +82,8 @@ export default function DashboardPage() {
                         Create event
                     </Link>
                 </div>
+
+                <DashboardTabs />
 
                 {/* Summary */}
                 <dl className="mt-8 flex flex-wrap gap-x-12 gap-y-4">
@@ -172,6 +175,7 @@ export default function DashboardPage() {
                                                 </div>
                                             ) : (
                                                 <div className="flex justify-end gap-1">
+                                                    <Link href={`/events/${event.id}/analytics`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Analytics</Link>
                                                     <Link href={`/events/${event.id}/check-in`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Check in</Link>
                                                     <Link href={`/events/${event.id}/edit`} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold hover:bg-mist">Edit</Link>
                                                     <button type="button" onClick={() => setConfirmDeleteId(event.id)} className="inline-flex items-center h-9 px-3 rounded-lg text-sm font-semibold text-danger hover:bg-red-50">
